@@ -57,10 +57,21 @@
           <p class="eyebrow">HAMARI DUKAN</p>
           <h2>Popular products</h2>
         </div>
-        <label class="search">
-          <span>Search</span>
-          <input id="searchInput" type="search" placeholder="Search karein">
-        </label>
+        <div class="catalog-controls">
+          <label class="search">
+            <span>Search</span>
+            <input id="searchInput" type="search" placeholder="Naam, SKU ya category">
+          </label>
+          <div class="price-filters">
+            <label>Min ₹<input id="minPrice" type="number" min="0" inputmode="numeric" placeholder="0"></label>
+            <label>Max ₹<input id="maxPrice" type="number" min="0" inputmode="numeric" placeholder="Any"></label>
+            <select id="sortProducts" aria-label="Products sort karein">
+              <option value="name">Naam</option>
+              <option value="price-low">Price: kam se zyada</option>
+              <option value="price-high">Price: zyada se kam</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <div class="filters" id="filters" aria-label="Product categories">
@@ -91,6 +102,11 @@
           <span>Gurh, Main Market, Gandhi Chowk</span>
           <a id="directionsLink" href="https://www.google.com/maps/search/?api=1&amp;query=Gurh%2C%20Main%20Market%2C%20Gandhi%20Chowk%2C%20Pooja%20General%20Store" target="_blank" rel="noopener">Google Maps par raasta dekhein →</a>
         </div>
+        <div class="store-details" id="storeDetails" hidden>
+          <p id="storeHours" hidden></p>
+          <p id="deliveryArea" hidden></p>
+          <p id="deliveryCharge" hidden></p>
+        </div>
       </div>
       <a class="whatsapp" id="whatsappLink" href="#" target="_blank" rel="noopener">
         <span class="wa-icon">WhatsApp</span>
@@ -106,6 +122,12 @@
     </div>
     <div class="cart-items" id="cartItems"></div>
     <div class="cart-footer">
+      <label class="customer-field">Aapka naam
+        <input id="customerName" autocomplete="name" placeholder="Naam likhein">
+      </label>
+      <label class="customer-field">Delivery address
+        <textarea id="customerAddress" autocomplete="street-address" rows="2" placeholder="Ghar ka pata aur area"></textarea>
+      </label>
       <div class="total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
       <button class="checkout" id="checkoutButton" type="button">WhatsApp par order bhejein</button>
     </div>

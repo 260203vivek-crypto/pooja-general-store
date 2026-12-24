@@ -4,10 +4,12 @@ The shop uses the Supabase project URL and publishable key in `supabase.js`.
 The publishable key is intended for browser use; never add a `service_role` or
 secret key to this website.
 
-## One-time database setup
+## Database setup and updates
 
 1. Open the Supabase project and choose **SQL Editor → New query**.
-2. Copy all of `supabase-setup.sql` into the query and choose **Run**.
+2. Copy all of `supabase-setup.sql` into the query and choose **Run**. If the
+   shop was set up earlier, run the updated SQL again to add stock, offer, and
+   store settings fields; the script preserves existing products.
 3. In **Authentication → Users**, add the shop owner's email and a new password.
 4. In SQL Editor, run the following after replacing the email with that user's
    email address:
@@ -28,10 +30,19 @@ photos. Customers can read active products and public product photos.
   JPEG, PNG, WebP, or GIF and no larger than 10 MB.
 - For a large initial list, use **10,000 products CSV se import karein** in the
   admin page. The CSV needs `Name` and `Price`; it can also include
-  `Product ID`, `Category`, `Unit`, `Image URL`, and `Available`. Existing
-  products with the same Product ID are updated; new IDs are inserted.
+  `Product ID`, `Category`, `Unit`, `Image URL`, `Available`, `Stock`, and
+  `Offer Price`. Existing products with the same Product ID are updated; new
+  IDs are inserted.
 - A CSV `Image URL` must already be publicly viewable. To upload a new photo
   from the phone, use the product form instead.
+- In the product form, set stock to `0` to show the item as out of stock and
+  disable ordering. Leave stock blank when you do not want to track quantity.
+  Add an optional offer price below the regular price for a sale badge.
+- Update shop hours, delivery area, and delivery charge in **Delivery aur shop
+  timings**. Customers can then submit their name and address with a WhatsApp
+  order.
 
 The public shop reads the same database, so active product changes are shared
-with customers after they reload the shop page.
+with customers within about 30 seconds. Search, category, price range, and
+pagination are queried from the database so a large catalog does not need to
+load all 10,000 products at once.

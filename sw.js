@@ -1,4 +1,4 @@
-const CACHE_NAME = "pooja-store-shell-v4";
+const CACHE_NAME = "pooja-store-shell-v6";
 const APP_SHELL = [
   "./",
   "./index.html",

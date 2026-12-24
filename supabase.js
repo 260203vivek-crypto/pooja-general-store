@@ -57,6 +57,65 @@ async function fetchProducts({ token, includeInactive = false } = {}) {
   }
 }
 
+async function fetchCustomerProducts({ search = "", category = "All", minPrice = "", maxPrice = "", sort = "name", page = 0, pageSize = 24 } = {}) {
+  const params = new URLSearchParams({
+    select: "*",
+    active: "eq.true",
+    limit: String(pageSize),
+    offset: String(page * pageSize),
+    order: sort === "price-low" ? "price.asc,name.asc"
+      : sort === "price-high" ? "price.desc,name.asc"
+        : "name.asc"
+  });
+  if (category !== "All") params.set("category", `eq.${category}`);
+  const normalizedSearch = search
+    .replace(/[^\p{L}\p{N}._\-\s]/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (normalizedSearch) {
+    const pattern = `*${normalizedSearch}*`;
+    params.set("or", `(name.ilike.${pattern},category.ilike.${pattern},sku.ilike.${pattern})`);
+  }
+  const priceFilters = [];
+  if (minPrice !== "") priceFilters.push(`price.gte.${minPrice}`);
+  if (maxPrice !== "") priceFilters.push(`price.lte.${maxPrice}`);
+  if (priceFilters.length === 1) {
+    params.set("price", priceFilters[0].slice("price.".length));
+  } else if (priceFilters.length > 1) {
+    params.set("and", `(${priceFilters.join(",")})`);
+  }
+
+  const { data, headers } = await supabaseRequest(`/rest/v1/products?${params}`, {
+    headers: { Prefer: "count=exact" }
+  });
+  if (!Array.isArray(data)) {
+    throw new Error("Supabase ne product list ka sahi response nahi diya.");
+  }
+  const contentRange = headers.get("content-range") || "";
+  const total = Number(contentRange.split("/").pop());
+  return { products: data, total: Number.isFinite(total) ? total : data.length };
+}
+
+async function fetchStoreSettings({ token } = {}) {
+  const params = new URLSearchParams({ select: "key,value" });
+  const { data } = await supabaseRequest(`/rest/v1/store_settings?${params}`, { token });
+  if (!Array.isArray(data)) throw new Error("Store details load nahi ho paaye.");
+  return Object.fromEntries(data.map(item => [item.key, item.value]));
+}
+
+async function saveStoreSettings(settings, token) {
+  const records = Object.entries(settings).map(([key, value]) => ({ key, value }));
+  await supabaseRequest("/rest/v1/store_settings?on_conflict=key", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal"
+    },
+    body: JSON.stringify(records),
+    token
+  });
+}
+
 async function signInAdmin(email, password) {
   const { data } = await supabaseRequest("/auth/v1/token?grant_type=password", {
     method: "POST",

@@ -39,13 +39,26 @@ async function loadAdminProducts() {
   }
 }
 
+async function loadAdminSettings() {
+  const message = document.getElementById("settingsMessage");
+  try {
+    const settings = await fetchStoreSettings({ token: adminToken });
+    document.getElementById("openingHours").value = settings.opening_hours || "";
+    document.getElementById("deliveryAreaInput").value = settings.delivery_area || "";
+    document.getElementById("deliveryFee").value = settings.delivery_fee || "";
+  } catch (error) {
+    message.textContent = `Details load nahi hue: ${error.message}`;
+    message.classList.add("error");
+  }
+}
+
 async function authenticate(email, password) {
   loginError.textContent = "";
   try {
     adminToken = await signInAdmin(email, password);
     sessionStorage.setItem("poojaStoreAccessToken", adminToken);
     showAdmin();
-    await loadAdminProducts();
+    await Promise.all([loadAdminProducts(), loadAdminSettings()]);
   } catch (error) {
     loginError.textContent = error.message;
   }
@@ -53,7 +66,7 @@ async function authenticate(email, password) {
 
 if (adminToken) {
   showAdmin();
-  loadAdminProducts();
+  Promise.all([loadAdminProducts(), loadAdminSettings()]);
 }
 
 loginForm.addEventListener("submit", event => {
@@ -89,6 +102,9 @@ function editProduct(id) {
   document.getElementById("category").value = product.category;
   document.getElementById("price").value = product.price;
   document.getElementById("unit").value = product.unit || "";
+  document.getElementById("stockQuantity").value = product.stock_quantity ?? "";
+  document.getElementById("offerPrice").value = product.offer_price ?? "";
+  document.getElementById("active").checked = product.active;
   document.getElementById("emoji").value = product.emoji || "";
   document.getElementById("imageUrl").value = product.image_url || "";
   const preview = document.getElementById("imagePreview");
@@ -117,9 +133,17 @@ function render() {
         : `<div class="admin-thumb emoji">${escapeHtml(product.emoji || "📦")}</div>`}
       <div>
         <strong>${escapeHtml(product.name)}</strong>
-        <small>${escapeHtml(product.category)} · ${escapeHtml(product.unit || "No unit")}</small>
+        <small>${escapeHtml(product.category)} · ${escapeHtml(product.unit || "No unit")} · ${
+          product.stock_quantity === null || product.stock_quantity === undefined
+            ? "Stock not tracked"
+            : Number(product.stock_quantity) <= 0
+              ? "Out of stock"
+              : `${Number(product.stock_quantity)} in stock`
+        }${product.active ? "" : " · Hidden from shop"}</small>
       </div>
-      <span class="admin-price">₹${Number(product.price).toLocaleString("en-IN")}</span>
+      <span class="admin-price">${product.offer_price !== null && product.offer_price !== undefined && Number(product.offer_price) < Number(product.price)
+        ? `<del>₹${Number(product.price).toLocaleString("en-IN")}</del> ₹${Number(product.offer_price).toLocaleString("en-IN")}`
+        : `₹${Number(product.price).toLocaleString("en-IN")}`}</span>
       <div class="admin-actions">
         <button class="icon-button" type="button" data-action="edit" data-id="${escapeHtml(product.id)}" aria-label="Edit">Edit</button>
         <button class="icon-button delete" type="button" data-action="delete" data-id="${escapeHtml(product.id)}" aria-label="Delete">×</button>
@@ -176,6 +200,8 @@ function recordsFromCsv(text) {
   const unitColumn = column("unit", "pack / quantity");
   const imageColumn = column("image url", "image");
   const availableColumn = column("available", "active");
+  const stockColumn = column("stock", "stock quantity", "quantity");
+  const offerColumn = column("offer price", "sale price");
 
   return rows.slice(1).map((row, index) => {
     const name = (row[nameColumn] || "").trim();
@@ -187,6 +213,16 @@ function recordsFromCsv(text) {
       ? true
       : !["false", "no", "0", "out of stock", "unavailable"].includes((row[availableColumn] || "").trim().toLowerCase());
     const suppliedSku = idColumn === undefined ? "" : (row[idColumn] || "").trim();
+    const stockText = stockColumn === undefined ? "" : (row[stockColumn] || "").trim();
+    const stock = stockText === "" ? null : Number(stockText);
+    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) {
+      throw new Error(`CSV row ${index + 2}: stock 0 ya usse bada poora number hona chahiye.`);
+    }
+    const offerText = offerColumn === undefined ? "" : (row[offerColumn] || "").replace(/[₹,\s]/g, "").trim();
+    const offer = offerText === "" ? null : Number(offerText);
+    if (offer !== null && (!Number.isFinite(offer) || offer < 0 || offer >= price)) {
+      throw new Error(`CSV row ${index + 2}: offer price normal price se kam hona chahiye.`);
+    }
     return {
       sku: suppliedSku || `SKU-${crypto.randomUUID()}`,
       name,
@@ -194,7 +230,9 @@ function recordsFromCsv(text) {
       price,
       unit: unitColumn === undefined ? "" : (row[unitColumn] || "").trim(),
       image_url: imageColumn === undefined ? null : (row[imageColumn] || "").trim() || null,
-      active: availability
+      active: availability,
+      stock_quantity: stock,
+      offer_price: offer
     };
   });
 }
@@ -224,11 +262,26 @@ form.addEventListener("submit", async event => {
     category: document.getElementById("category").value,
     price: Number(document.getElementById("price").value),
     unit: document.getElementById("unit").value.trim(),
+    stock_quantity: document.getElementById("stockQuantity").value === ""
+      ? null
+      : Number(document.getElementById("stockQuantity").value),
+    offer_price: document.getElementById("offerPrice").value === ""
+      ? null
+      : Number(document.getElementById("offerPrice").value),
+    active: document.getElementById("active").checked,
     emoji: document.getElementById("emoji").value.trim() || "📦",
-    image_url: document.getElementById("imageUrl").value || null,
-    active: true
+    image_url: document.getElementById("imageUrl").value || null
   };
   if (productId) product.id = Number(productId);
+  if (product.stock_quantity !== null && (!Number.isInteger(product.stock_quantity) || product.stock_quantity < 0)) {
+    setMessage("Stock quantity 0 ya usse bada poora number hona chahiye.", true);
+    return;
+  }
+  if (product.offer_price !== null &&
+      (!Number.isFinite(product.offer_price) || product.offer_price < 0 || product.offer_price >= product.price)) {
+    setMessage("Offer price normal price se kam hona chahiye.", true);
+    return;
+  }
 
   saveButton.disabled = true;
   try {
@@ -241,7 +294,7 @@ form.addEventListener("submit", async event => {
     else products[existingIndex] = savedProduct;
     render();
     resetForm();
-    setMessage("Product save ho gaya. Customers ko shop refresh karne par dikh jayega.");
+    setMessage("Product save ho gaya. Customer app mein 30 seconds ke andar ya refresh par update ho jayega.");
   } catch (error) {
     setMessage(`Product save nahi hua: ${error.message}`, true);
   } finally {
@@ -291,5 +344,33 @@ document.getElementById("csvFile").addEventListener("change", async event => {
     setMessage(`CSV import nahi hua: ${error.message}`, true);
   } finally {
     event.target.value = "";
+  }
+});
+
+document.getElementById("storeSettingsForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = document.getElementById("saveSettings");
+  const message = document.getElementById("settingsMessage");
+  const feeValue = document.getElementById("deliveryFee").value.trim();
+  const fee = feeValue === "" ? "" : Number(feeValue);
+  if (fee !== "" && (!Number.isFinite(fee) || fee < 0)) {
+    message.textContent = "Delivery charge 0 ya usse zyada hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+  button.disabled = true;
+  message.classList.remove("error");
+  try {
+    await saveStoreSettings({
+      opening_hours: document.getElementById("openingHours").value.trim(),
+      delivery_area: document.getElementById("deliveryAreaInput").value.trim(),
+      delivery_fee: String(fee)
+    }, adminToken);
+    message.textContent = "Dukaan aur delivery details save ho gayi.";
+  } catch (error) {
+    message.textContent = `Details save nahi hui: ${error.message}`;
+    message.classList.add("error");
+  } finally {
+    button.disabled = false;
   }
 });

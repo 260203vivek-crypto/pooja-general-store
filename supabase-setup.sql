@@ -13,6 +13,9 @@ create table if not exists public.products (
   created_at timestamptz not null default now()
 );
 
+alter table public.products add column if not exists stock_quantity integer;
+alter table public.products add column if not exists offer_price numeric(12, 2);
+
 alter table public.products enable row level security;
 grant select on public.products to anon, authenticated;
 grant insert, update, delete on public.products to authenticated;
@@ -37,6 +40,36 @@ as $$
 $$;
 revoke all on function public.is_store_admin() from public;
 grant execute on function public.is_store_admin() to authenticated;
+
+create table if not exists public.store_settings (
+  key text primary key,
+  value text not null default ''
+);
+alter table public.store_settings enable row level security;
+grant select on public.store_settings to anon, authenticated;
+grant insert, update on public.store_settings to authenticated;
+
+drop policy if exists "Anyone can view shop settings" on public.store_settings;
+create policy "Anyone can view shop settings"
+  on public.store_settings for select to anon, authenticated
+  using (true);
+
+drop policy if exists "Admins can add shop settings" on public.store_settings;
+create policy "Admins can add shop settings"
+  on public.store_settings for insert to authenticated
+  with check (public.is_store_admin());
+
+drop policy if exists "Admins can update shop settings" on public.store_settings;
+create policy "Admins can update shop settings"
+  on public.store_settings for update to authenticated
+  using (public.is_store_admin())
+  with check (public.is_store_admin());
+
+insert into public.store_settings (key, value) values
+  ('opening_hours', ''),
+  ('delivery_area', ''),
+  ('delivery_fee', '')
+on conflict (key) do nothing;
 
 drop policy if exists "Anyone can view active shop products" on public.products;
 create policy "Anyone can view active shop products"

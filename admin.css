@@ -34,6 +34,8 @@ body { background:#f7f4ed; }
   width:100%; border:1px solid var(--line); border-radius:9px; padding:11px 12px;
   background:white; font:inherit;
 }
+.product-form .checkbox-field { flex-direction:row; align-items:center; }
+.product-form .checkbox-field input { width:auto; }
 .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .form-actions { display:flex; gap:8px; }
 .image-preview { width:100%; height:180px; object-fit:cover; border-radius:10px; background:#eeeae1; display:none; }
@@ -61,17 +63,28 @@ body { background:#f7f4ed; }
 .admin-thumb { width:62px; height:62px; border-radius:10px; background:var(--cream); object-fit:cover; display:grid; place-items:center; font-size:30px; }
 .admin-thumb.emoji { font-style:normal; }
 .admin-product strong { display:block; }
-.admin-product small { color:#77796f; }
+.admin-product small { color:#77796f; display:block; line-height:1.4; }
 .admin-price { color:var(--orange); font-weight:800; }
+.admin-price del { display:block; color:#77796f; font-size:11px; font-weight:400; }
 .admin-actions { display:flex; gap:6px; }
 .icon-button { width:34px; height:34px; border:1px solid var(--line); background:white; border-radius:50%; cursor:pointer; }
 .icon-button.delete { color:#b83c12; }
+.store-settings {
+  margin-top:24px; padding:24px; border:1px solid #ebe5da; border-radius:16px; background:white;
+}
+.store-settings h2 { margin:0; font-family:"Playfair Display",serif; }
+.settings-form { display:grid; grid-template-columns:repeat(3,1fr) auto; gap:12px; align-items:end; margin-top:18px; }
+.settings-form label { display:flex; flex-direction:column; gap:8px; font-size:13px; font-weight:700; }
+.settings-form input { width:100%; min-width:0; border:1px solid var(--line); border-radius:9px; padding:11px 12px; font:inherit; }
+.settings-message { color:var(--green); }
+.settings-form button { white-space:nowrap; }
 
 @media(max-width:800px) {
   .admin-page { padding:32px 16px 60px; }
   .admin-head { align-items:flex-start; gap:18px; }
   .admin-head h1 { font-size:34px; }
   .admin-layout { grid-template-columns:1fr; }
+  .settings-form { grid-template-columns:1fr; }
   .admin-product { grid-template-columns:52px 1fr auto; }
   .admin-actions { grid-column:3; }
   .admin-thumb { width:52px; height:52px; }

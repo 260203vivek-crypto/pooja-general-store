@@ -71,6 +71,18 @@
         <label>Pack / quantity
           <input id="unit" placeholder="Jaise: 1 kg, 500 ml">
         </label>
+        <div class="form-row">
+          <label>Stock quantity
+            <input id="stockQuantity" type="number" min="0" step="1" inputmode="numeric" placeholder="Blank = stock track nahi hoga">
+          </label>
+          <label>Offer price (₹)
+            <input id="offerPrice" type="number" min="0" inputmode="decimal" placeholder="Optional">
+          </label>
+        </div>
+        <label class="checkbox-field">
+          <input id="active" type="checkbox" checked>
+          Customer shop par dikhayein
+        </label>
         <label>Emoji (photo nahi hai to)
           <input id="emoji" maxlength="4" placeholder="🧴">
         </label>
@@ -95,11 +107,31 @@
         </label>
         <label class="csv-import">10,000 products CSV se import karein
           <input id="csvFile" type="file" accept=".csv,text/csv">
-          <small>CSV ke columns: Product ID, Name, Category, Price, Unit, Image URL, Available</small>
+          <small>Columns: Product ID, Name, Category, Price, Unit, Image URL, Available, Stock, Offer Price</small>
         </label>
         <p class="admin-message" id="adminMessage" role="status"></p>
         <div id="adminProducts" class="admin-products"></div>
       </section>
+    </section>
+
+    <section class="store-settings">
+      <div>
+        <p class="eyebrow">CUSTOMER INFORMATION</p>
+        <h2>Delivery aur shop timings</h2>
+      </div>
+      <form id="storeSettingsForm" class="settings-form">
+        <label>Dukaan ke timings
+          <input id="openingHours" placeholder="Jaise: Roz 9 AM se 9 PM">
+        </label>
+        <label>Delivery area
+          <input id="deliveryAreaInput" placeholder="Jaise: Gurh aur aas-paas ke area">
+        </label>
+        <label>Delivery charge (₹)
+          <input id="deliveryFee" type="number" min="0" inputmode="numeric" placeholder="0">
+        </label>
+        <button class="primary-button" type="submit" id="saveSettings">Details save karein</button>
+      </form>
+      <p class="admin-message" id="settingsMessage" role="status"></p>
     </section>
   </main>
   </div>
