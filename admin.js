@@ -1,3 +1,37 @@
+const ADMIN_PASSWORD = "Vivek@2602";
+
+const loginScreen = document.getElementById("loginScreen");
+const adminApp = document.getElementById("adminApp");
+const loginForm = document.getElementById("loginForm");
+const loginError = document.getElementById("loginError");
+
+function unlockAdmin() {
+  loginScreen.style.display = "none";
+  adminApp.hidden = false;
+  sessionStorage.setItem("poojaStoreAdmin", "authenticated");
+}
+
+if (sessionStorage.getItem("poojaStoreAdmin") === "authenticated") {
+  unlockAdmin();
+}
+
+loginForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const password = document.getElementById("adminPassword").value;
+  if (password === ADMIN_PASSWORD) {
+    loginError.textContent = "";
+    unlockAdmin();
+  } else {
+    loginError.textContent = "Galat password";
+    document.getElementById("adminPassword").select();
+  }
+});
+
+document.getElementById("logoutButton").addEventListener("click", () => {
+  sessionStorage.removeItem("poojaStoreAdmin");
+  window.location.reload();
+});
+
 const defaults = [
   { id: 1, name: "Aata / Atta", category: "Grocery", price: 48, emoji: "🌾", unit: "1 kg" },
   { id: 2, name: "Sunflower Oil", category: "Grocery", price: 165, emoji: "🧴", unit: "1 litre" },

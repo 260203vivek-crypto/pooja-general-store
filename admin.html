@@ -8,12 +8,30 @@
   <link rel="stylesheet" href="admin.css">
 </head>
 <body>
+  <section class="login-screen" id="loginScreen">
+    <form class="login-card" id="loginForm">
+      <div class="brand-mark login-mark">PG</div>
+      <p class="eyebrow">PRIVATE ACCESS</p>
+      <h1>Admin Login</h1>
+      <label>Password
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+      </label>
+      <p class="login-error" id="loginError"></p>
+      <button class="primary-button" type="submit">Login karein</button>
+      <a class="back-link" href="index.html">Shop par wapas jayein</a>
+    </form>
+  </section>
+
+  <div id="adminApp" hidden>
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark">PG</div>
       <div><strong>Pooja General Store</strong><span>Product Admin</span></div>
     </div>
-    <a class="admin-link" href="index.html">Dukan dekhein</a>
+    <div class="header-actions">
+      <button class="admin-link" id="logoutButton" type="button">Logout</button>
+      <a class="admin-link" href="index.html">Dukan dekhein</a>
+    </div>
   </header>
 
   <main class="admin-page">
@@ -70,6 +88,7 @@
       </section>
     </section>
   </main>
+  </div>
 
   <script src="admin.js"></script>
 </body>
