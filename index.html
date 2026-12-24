@@ -4,8 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ef5a1f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Pooja Store">
   <title>Pooja General Store</title>
-  <link rel="icon" href="data:,">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -18,6 +23,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <button class="install-button" id="installButton" type="button">App install karein</button>
       <button class="cart-button" id="cartButton" type="button" aria-label="Shopping cart">
         <span class="cart-icon">Bag</span>
         <span id="cartCount">0</span>
@@ -80,6 +86,11 @@
         <p class="eyebrow">HAM SE JUDEIN</p>
         <h2>Aaj hi order karein</h2>
         <p>Home delivery aur daily product availability ke liye WhatsApp par message karein.</p>
+        <div class="store-address">
+          <strong>Dukaan ka pata</strong>
+          <span>Gurh, Main Market, Gandhi Chowk</span>
+          <a id="directionsLink" href="https://www.google.com/maps/search/?api=1&amp;query=Gurh%2C%20Main%20Market%2C%20Gandhi%20Chowk%2C%20Pooja%20General%20Store" target="_blank" rel="noopener">Google Maps par raasta dekhein →</a>
+        </div>
       </div>
       <a class="whatsapp" id="whatsappLink" href="#" target="_blank" rel="noopener">
         <span class="wa-icon">WhatsApp</span>
@@ -103,5 +114,6 @@
 
   <script src="supabase.js"></script>
   <script src="app.js"></script>
+  <script src="pwa.js"></script>
 </body>
 </html>

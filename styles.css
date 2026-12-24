@@ -169,6 +169,15 @@ body {
 }
 .contact .eyebrow { color:#ffc997; }
 .contact p:not(.eyebrow) { color:#dce7df; }
+.store-address { display:flex; flex-direction:column; gap:6px; margin-top:22px; line-height:1.5; }
+.store-address strong { font-size:14px; }
+.store-address span { color:#dce7df; }
+.store-address a { color:#ffe0ad; font-weight:700; font-size:14px; text-decoration:none; }
+.install-button {
+  border:1px solid var(--orange); background:var(--orange); color:white;
+  border-radius:999px; padding:9px 12px; font-weight:700; cursor:pointer;
+}
+.install-button[hidden] { display:none; }
 .whatsapp {
   display:flex; align-items:center; gap:12px; color:var(--ink); text-decoration:none;
   background:white; border-radius:999px; padding:12px 18px 12px 12px; font-weight:800;
