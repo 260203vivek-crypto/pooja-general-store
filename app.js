@@ -50,7 +50,7 @@ function renderProducts() {
         </div>
         <div class="product-info">
           <h3>${escapeHtml(product.name)}</h3>
-          ${product.unit ? `<small>${escapeHtml(product.unit)}</small>` : ""}
+          <small class="product-unit">${escapeHtml(product.unit || " ")}</small>
           <div class="product-meta">
             <span class="price">${formatPrice(product.price)}</span>
             <button class="add-button" type="button" data-id="${escapeHtml(product.id)}" aria-label="${escapeHtml(product.name)} cart mein dalein">+</button>
