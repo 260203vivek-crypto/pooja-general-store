@@ -119,6 +119,24 @@
       </section>
     </section>
 
+    <section class="orders-manager" aria-labelledby="ordersTitle">
+      <div class="manager-title">
+        <h2 id="ordersTitle">Customer orders</h2>
+        <div class="order-manager-actions">
+          <strong id="orderCount">0</strong>
+          <button class="secondary-button" id="refreshOrders" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="orders-help">Order confirm karne par tracked stock ghatega. Confirmed order cancel karne par stock wapas judega.</p>
+      <p class="admin-message" id="ordersMessage" role="status"></p>
+      <div id="adminOrders" class="admin-orders"></div>
+      <nav id="ordersPagination" class="product-pagination" aria-label="Order pages" hidden>
+        <button class="secondary-button" id="ordersPreviousPage" type="button">Pichhle</button>
+        <span id="ordersPageStatus" aria-live="polite"></span>
+        <button class="secondary-button" id="ordersNextPage" type="button">Agle</button>
+      </nav>
+    </section>
+
     <section class="store-settings">
       <div>
         <p class="eyebrow">CUSTOMER INFORMATION</p>

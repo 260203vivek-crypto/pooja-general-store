@@ -78,6 +78,26 @@ body { background:#f7f4ed; }
 .settings-form input { width:100%; min-width:0; border:1px solid var(--line); border-radius:9px; padding:11px 12px; font:inherit; }
 .settings-message { color:var(--green); }
 .settings-form button { white-space:nowrap; }
+.orders-manager {
+  margin-top:24px; padding-bottom:18px; border:1px solid #ebe5da;
+  border-radius:16px; background:white; overflow:hidden;
+}
+.order-manager-actions { display:flex; align-items:center; gap:10px; }
+.order-manager-actions .secondary-button { padding:9px 13px; font-size:12px; }
+.orders-help { margin:12px 20px 0; color:#77796f; font-size:13px; }
+.admin-orders { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; padding:16px 20px; }
+.admin-orders .admin-list-note { grid-column:1/-1; color:#77796f; }
+.admin-order { min-width:0; padding:16px; border:1px solid #eee8dc; border-radius:12px; }
+.admin-order-heading { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.admin-order-heading strong { color:var(--green); }
+.admin-order time, .admin-order > small { color:#77796f; font-size:12px; }
+.admin-order > small { display:block; overflow-wrap:anywhere; margin-top:8px; }
+.admin-order p { line-height:1.5; overflow-wrap:anywhere; }
+.admin-order ul { padding-left:20px; color:#55584f; font-size:13px; }
+.admin-order-total { text-align:right; font-weight:800; }
+.admin-order-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px; }
+.admin-order-actions button { padding:9px 13px; font-size:12px; }
+.orders-manager > .product-pagination { padding:0 20px; }
 
 @media(max-width:800px) {
   .admin-page { padding:32px 16px 60px; }
@@ -85,6 +105,7 @@ body { background:#f7f4ed; }
   .admin-head h1 { font-size:34px; }
   .admin-layout { grid-template-columns:1fr; }
   .settings-form { grid-template-columns:1fr; }
+  .admin-orders { grid-template-columns:1fr; padding:12px; }
   .admin-product { grid-template-columns:52px 1fr auto; }
   .admin-actions { grid-column:3; }
   .admin-thumb { width:52px; height:52px; }

@@ -8,8 +8,9 @@ secret key to this website.
 
 1. Open the Supabase project and choose **SQL Editor → New query**.
 2. Copy all of `supabase-setup.sql` into the query and choose **Run**. If the
-   shop was set up earlier, run the updated SQL again to add stock, offer, and
-   store settings fields; the script preserves existing products.
+   shop was set up earlier, run the updated SQL again to add stock, offer,
+   delivery settings, order tracking, and inventory indexes; the script
+   preserves existing products.
 3. In **Authentication → Users**, add the shop owner's email and a new password.
 4. In SQL Editor, run the following after replacing the email with that user's
    email address:
@@ -22,6 +23,8 @@ secret key to this website.
 
 Only users listed in `store_admins` can add, edit, or delete products and upload
 photos. Customers can read active products and public product photos.
+Order customer names and addresses are visible only to store admins; customers
+need the private order reference from their WhatsApp message to check status.
 
 ## Adding products
 
@@ -40,7 +43,11 @@ photos. Customers can read active products and public product photos.
   Add an optional offer price below the regular price for a sale badge.
 - Update shop hours, delivery area, and delivery charge in **Delivery aur shop
   timings**. Customers can then submit their name and address with a WhatsApp
-  order.
+  order. Each order is saved first and gets a private reference code; customers
+  can use that code on the shop page to check its status.
+- New orders appear on the admin page. Confirming an order deducts tracked
+  stock; cancelling a confirmed order restores it. Move orders through
+  confirmed, preparing, ready, and delivered in the admin page.
 
 The public shop reads the same database, so active product changes are shared
 with customers within about 30 seconds. Customer pages fetch 24 products at a

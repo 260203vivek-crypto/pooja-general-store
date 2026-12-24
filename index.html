@@ -113,6 +113,19 @@
         <span>Order on WhatsApp</span>
       </a>
     </section>
+
+    <section class="order-tracker" id="orderTracker">
+      <p class="eyebrow">ORDER TRACKING</p>
+      <h2>Apne order ka status dekhein</h2>
+      <p>WhatsApp message mein mila order reference yahan daalein.</p>
+      <form id="orderTrackingForm">
+        <input id="trackingCode" type="text" maxlength="36" autocomplete="off"
+          aria-label="Order reference" placeholder="Order reference code">
+        <button type="submit">Status dekhein</button>
+      </form>
+      <p id="orderStatusOutput" role="status" aria-live="polite"></p>
+      <ul id="orderStatusItems"></ul>
+    </section>
   </main>
 
   <aside class="cart-drawer" id="cartDrawer" aria-hidden="true">
@@ -130,6 +143,10 @@
       </label>
       <div class="total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
       <button class="checkout" id="checkoutButton" type="button">WhatsApp par order bhejein</button>
+      <p id="checkoutStatus" class="checkout-status" role="status" aria-live="polite"></p>
+      <a id="checkoutWhatsAppFallback" class="checkout-whatsapp-fallback" target="_blank" rel="noopener" hidden>
+        WhatsApp par order bhejein
+      </a>
     </div>
   </aside>
   <div class="overlay" id="overlay"></div>

@@ -8,6 +8,7 @@ let totalProducts = 0;
 let category = "All";
 let currentPage = 0;
 let cart = {};
+let orderSubmitting = false;
 let searchTimer;
 let catalogRequest = 0;
 
@@ -201,6 +202,7 @@ async function loadStoreSettings() {
 }
 
 grid.addEventListener("click", event => {
+  if (orderSubmitting) return;
   const button = event.target.closest(".add-button");
   if (!button) return;
   const id = String(button.dataset.id);
@@ -243,6 +245,7 @@ document.getElementById("closeCart").addEventListener("click", closeCart);
 document.getElementById("overlay").addEventListener("click", closeCart);
 
 document.getElementById("cartItems").addEventListener("click", event => {
+  if (orderSubmitting) return;
   const button = event.target.closest("button");
   if (!button) return;
   const id = String(button.dataset.id);
@@ -263,20 +266,56 @@ document.getElementById("cartItems").addEventListener("click", event => {
   renderCart();
 });
 
-function createOrderMessage() {
-  const items = cartItems();
-  const lines = items.map(item =>
-    `• ${item.product.name} x ${item.qty} = ${formatPrice(productPrice(item.product) * item.qty)}`
+function createOrderMessage(order) {
+  const lines = order.items.map(item =>
+    `• ${item.name}${item.unit ? ` (${item.unit})` : ""} x ${item.quantity} = ${formatPrice(item.line_total)}`
   );
-  const total = items.reduce((sum, item) => sum + productPrice(item.product) * item.qty, 0);
   const name = document.getElementById("customerName").value.trim();
   const address = document.getElementById("customerAddress").value.trim();
-  const deliveryFee = Number(storeSettings.delivery_fee || 0);
-  const deliveryLine = deliveryFee ? `\nDelivery charge: ${formatPrice(deliveryFee)}` : "";
-  return `Namaste Pooja General Store, mujhe ye order karna hai:\n\nCustomer: ${name}\nDelivery address: ${address}\n\n${lines.join("\n")}${deliveryLine}\n\nTotal: ${formatPrice(total + deliveryFee)}`;
+  const deliveryLine = order.delivery_fee ? `\nDelivery charge: ${formatPrice(order.delivery_fee)}` : "";
+  return `Namaste Pooja General Store, mujhe ye order karna hai:\n\nOrder reference: ${order.tracking_code}\nCustomer: ${name}\nDelivery address: ${address}\n\n${lines.join("\n")}${deliveryLine}\n\nTotal: ${formatPrice(order.total)}`;
 }
 
-function openWhatsApp() {
+const orderStatusLabels = {
+  pending: "Dukaan ki confirmation ka intezar",
+  confirmed: "Order confirm ho gaya",
+  preparing: "Order taiyar ho raha hai",
+  ready: "Order taiyar hai",
+  delivered: "Order deliver ho gaya",
+  cancelled: "Order cancel ho gaya"
+};
+
+function showOrderStatus(order) {
+  const output = document.getElementById("orderStatusOutput");
+  output.textContent =
+    `Order ${order.tracking_code} · ${orderStatusLabels[order.status] || order.status} · Total ${formatPrice(order.total)}`;
+  const items = document.getElementById("orderStatusItems");
+  items.replaceChildren(...(order.items || []).map(item => {
+    const line = document.createElement("li");
+    line.textContent = `${item.name} × ${item.quantity}${item.unit ? ` ${item.unit}` : ""} — ${formatPrice(item.line_total)}`;
+    return line;
+  }));
+}
+
+async function checkStoreOrderStatus(trackingCode) {
+  const output = document.getElementById("orderStatusOutput");
+  const items = document.getElementById("orderStatusItems");
+  output.textContent = "Order status dekha ja raha hai...";
+  items.replaceChildren();
+  try {
+    const order = await fetchStoreOrderStatus(trackingCode);
+    if (!order) {
+      output.textContent = "Is code se koi order nahi mila. WhatsApp message ka code dobara check karein.";
+      return;
+    }
+    showOrderStatus(order);
+  } catch (error) {
+    output.textContent = `Status load nahi hua: ${error.message}`;
+  }
+}
+
+async function openWhatsApp() {
+  if (orderSubmitting) return;
   if (!cartItems().length) {
     alert("Pehle cart mein product add karein.");
     return;
@@ -286,11 +325,59 @@ function openWhatsApp() {
     alert("Order bhejne ke liye apna naam aur delivery address bharein.");
     return;
   }
-  const message = encodeURIComponent(createOrderMessage());
-  window.open(`https://wa.me/919893822480?text=${message}`, "_blank", "noopener");
+  const button = document.getElementById("checkoutButton");
+  if (button.disabled) return;
+  orderSubmitting = true;
+  button.disabled = true;
+  button.textContent = "Order save ho raha hai...";
+  document.getElementById("checkoutStatus").textContent = "";
+  document.getElementById("checkoutWhatsAppFallback").hidden = true;
+  const whatsappWindow = window.open("about:blank", "_blank");
+  try {
+    const order = await createStoreOrder({
+      customerName: document.getElementById("customerName").value.trim(),
+      customerAddress: document.getElementById("customerAddress").value.trim(),
+      items: cartItems().map(item => ({ id: item.product.id, quantity: item.qty }))
+    });
+    const code = order.tracking_code;
+    document.getElementById("trackingCode").value = code;
+    showOrderStatus({ ...order, status: "pending" });
+    document.getElementById("checkoutStatus").textContent =
+      `Order save ho gaya. Status dekhne ke liye reference code: ${code}`;
+    cart = {};
+    renderCart();
+
+    const whatsappUrl = `https://wa.me/919893822480?text=${encodeURIComponent(createOrderMessage(order))}`;
+    const fallback = document.getElementById("checkoutWhatsAppFallback");
+    fallback.href = whatsappUrl;
+    if (whatsappWindow) {
+      whatsappWindow.opener = null;
+      whatsappWindow.location.href = whatsappUrl;
+    } else {
+      fallback.hidden = false;
+    }
+  } catch (error) {
+    if (whatsappWindow) whatsappWindow.close();
+    document.getElementById("checkoutStatus").textContent =
+      `Order save nahi hua: ${error.message}. Aapka cart abhi safe hai.`;
+  } finally {
+    orderSubmitting = false;
+    button.disabled = false;
+    button.textContent = "WhatsApp par order bhejein";
+  }
 }
 
 document.getElementById("checkoutButton").addEventListener("click", openWhatsApp);
+document.getElementById("orderTrackingForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const code = document.getElementById("trackingCode").value.trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code)) {
+    document.getElementById("orderStatusOutput").textContent = "WhatsApp message mein diya gaya 36-character order reference daalein.";
+    document.getElementById("orderStatusItems").replaceChildren();
+    return;
+  }
+  checkStoreOrderStatus(code);
+});
 document.getElementById("whatsappLink").href =
   "https://wa.me/919893822480?text=" +
   encodeURIComponent("Namaste Pooja General Store, mujhe products ke baare mein jaankari chahiye.");

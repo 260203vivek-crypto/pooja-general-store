@@ -123,6 +123,57 @@ async function fetchAdminProducts({ search = "", page = 0, pageSize = 100, token
   return { products: data, total: Number.isFinite(total) ? total : data.length };
 }
 
+async function createStoreOrder({ customerName, customerAddress, items }) {
+  const { data } = await supabaseRequest("/rest/v1/rpc/create_store_order", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      p_customer_name: customerName,
+      p_customer_address: customerAddress,
+      p_items: items
+    })
+  });
+  if (!data?.tracking_code || !Array.isArray(data.items)) {
+    throw new Error("Order save response sahi nahi tha.");
+  }
+  return data;
+}
+
+async function fetchStoreOrderStatus(trackingCode) {
+  const { data } = await supabaseRequest("/rest/v1/rpc/get_store_order_status", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_tracking_code: trackingCode })
+  });
+  return data;
+}
+
+async function fetchAdminOrders({ page = 0, pageSize = 20, token } = {}) {
+  const params = new URLSearchParams({
+    select: "*,store_order_items(*)",
+    order: "created_at.desc,id.desc",
+    limit: String(pageSize),
+    offset: String(page * pageSize)
+  });
+  const { data, headers } = await supabaseRequest(`/rest/v1/store_orders?${params}`, {
+    headers: { Prefer: "count=exact" },
+    token
+  });
+  if (!Array.isArray(data)) throw new Error("Orders ka sahi response nahi mila.");
+  const total = Number((headers.get("content-range") || "").split("/").pop());
+  return { orders: data, total: Number.isFinite(total) ? total : data.length };
+}
+
+async function updateStoreOrderStatus(orderId, status, token) {
+  const { data } = await supabaseRequest("/rest/v1/rpc/update_store_order_status", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_order_id: orderId, p_status: status }),
+    token
+  });
+  return data;
+}
+
 async function fetchStoreSettings({ token } = {}) {
   const params = new URLSearchParams({ select: "key,value" });
   const { data } = await supabaseRequest(`/rest/v1/store_settings?${params}`, { token });

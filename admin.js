@@ -4,7 +4,9 @@ const loginForm = document.getElementById("loginForm");
 const loginError = document.getElementById("loginError");
 const form = document.getElementById("productForm");
 const list = document.getElementById("adminProducts");
+const ordersList = document.getElementById("adminOrders");
 const adminMessage = document.getElementById("adminMessage");
+const ordersMessage = document.getElementById("ordersMessage");
 let adminToken = sessionStorage.getItem("poojaStoreAccessToken") || "";
 let products = [];
 let totalProducts = 0;
@@ -12,6 +14,20 @@ let currentPage = 0;
 const adminPageSize = 100;
 let productRequest = 0;
 let searchTimer;
+let orders = [];
+let totalOrders = 0;
+let ordersPage = 0;
+const ordersPageSize = 20;
+let ordersRequest = 0;
+
+const orderStatusLabels = {
+  pending: "Naya · confirmation pending",
+  confirmed: "Confirmed",
+  preparing: "Taiyar ho raha hai",
+  ready: "Taiyar",
+  delivered: "Delivered",
+  cancelled: "Cancelled"
+};
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -73,13 +89,37 @@ async function loadAdminSettings() {
   }
 }
 
+async function loadAdminOrders() {
+  const requestId = ++ordersRequest;
+  ordersMessage.textContent = "Orders load ho rahe hain...";
+  ordersMessage.classList.remove("error");
+  try {
+    const result = await fetchAdminOrders({ token: adminToken, page: ordersPage, pageSize: ordersPageSize });
+    if (requestId !== ordersRequest) return false;
+    totalOrders = result.total;
+    if (ordersPage > 0 && ordersPage * ordersPageSize >= totalOrders) {
+      ordersPage -= 1;
+      return loadAdminOrders();
+    }
+    orders = result.orders;
+    renderAdminOrders();
+    ordersMessage.textContent = `${totalOrders.toLocaleString("en-IN")} orders`;
+    return true;
+  } catch (error) {
+    if (requestId !== ordersRequest) return false;
+    ordersMessage.textContent = `Orders load nahi hue: ${error.message}`;
+    ordersMessage.classList.add("error");
+    return false;
+  }
+}
+
 async function authenticate(email, password) {
   loginError.textContent = "";
   try {
     adminToken = await signInAdmin(email, password);
     sessionStorage.setItem("poojaStoreAccessToken", adminToken);
     showAdmin();
-    await Promise.all([loadAdminProducts(), loadAdminSettings()]);
+    await Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders()]);
   } catch (error) {
     loginError.textContent = error.message;
   }
@@ -87,7 +127,7 @@ async function authenticate(email, password) {
 
 if (adminToken) {
   showAdmin();
-  Promise.all([loadAdminProducts(), loadAdminSettings()]);
+  Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders()]);
 }
 
 loginForm.addEventListener("submit", event => {
@@ -173,6 +213,49 @@ function render() {
   document.getElementById("adminNextPage").disabled = currentPage >= pageCount - 1;
   document.getElementById("adminPageStatus").textContent =
     pageCount ? `${currentPage + 1} / ${pageCount} pages · ${totalProducts.toLocaleString("en-IN")} products` : "Koi product nahi mila.";
+}
+
+function renderAdminOrders() {
+  const pageCount = Math.ceil(totalOrders / ordersPageSize);
+  document.getElementById("orderCount").textContent = totalOrders.toLocaleString("en-IN");
+  ordersList.innerHTML = orders.map(order => {
+    const date = new Date(order.created_at).toLocaleString("en-IN");
+    const items = (order.store_order_items || []).map(item =>
+      `<li>${escapeHtml(item.product_name)} × ${Number(item.quantity)} — ₹${Number(item.line_total).toLocaleString("en-IN")}</li>`
+    ).join("");
+    const actions = {
+      pending: [["confirmed", "Confirm karein"]],
+      confirmed: [["preparing", "Taiyari shuru karein"]],
+      preparing: [["ready", "Ready"]],
+      ready: [["delivered", "Delivered"]]
+    }[order.status] || [];
+    if (order.status !== "delivered" && order.status !== "cancelled") {
+      actions.push(["cancelled", "Cancel"]);
+    }
+    return `
+      <article class="admin-order" data-order-id="${escapeHtml(order.id)}">
+        <div class="admin-order-heading">
+          <strong>${escapeHtml(orderStatusLabels[order.status] || order.status)}</strong>
+          <time datetime="${escapeHtml(order.created_at)}">${escapeHtml(date)}</time>
+        </div>
+        <small>Reference: ${escapeHtml(order.tracking_code)}</small>
+        <p><strong>${escapeHtml(order.customer_name)}</strong><br>${escapeHtml(order.customer_address)}</p>
+        <ul>${items}</ul>
+        <div class="admin-order-total">Total: ₹${Number(order.total).toLocaleString("en-IN")}</div>
+        <div class="admin-order-actions">
+          ${actions.map(([status, label]) =>
+            `<button class="${status === "cancelled" ? "secondary-button" : "primary-button"}" type="button" data-order-status="${status}">${label}</button>`
+          ).join("")}
+        </div>
+      </article>
+    `;
+  }).join("") || `<p class="admin-list-note">Abhi koi order nahi aaya.</p>`;
+  const pagination = document.getElementById("ordersPagination");
+  pagination.hidden = pageCount <= 1;
+  document.getElementById("ordersPreviousPage").disabled = ordersPage === 0;
+  document.getElementById("ordersNextPage").disabled = ordersPage >= pageCount - 1;
+  document.getElementById("ordersPageStatus").textContent =
+    pageCount ? `${ordersPage + 1} / ${pageCount} pages · ${totalOrders.toLocaleString("en-IN")} orders` : "";
 }
 
 function parseCsv(text) {
@@ -340,6 +423,33 @@ list.addEventListener("click", async event => {
   }
 });
 
+ordersList.addEventListener("click", async event => {
+  const button = event.target.closest("button[data-order-status]");
+  if (!button) return;
+  const card = button.closest("[data-order-id]");
+  const order = orders.find(item => String(item.id) === card.dataset.orderId);
+  if (!order) return;
+  if (button.dataset.orderStatus === "cancelled" &&
+      !confirm(`Order ${order.tracking_code} cancel karna hai?`)) return;
+  card.querySelectorAll("button").forEach(item => { item.disabled = true; });
+  try {
+    await updateStoreOrderStatus(order.id, button.dataset.orderStatus, adminToken);
+    const stockChanged = button.dataset.orderStatus === "confirmed" ||
+      (button.dataset.orderStatus === "cancelled" && ["confirmed", "preparing", "ready"].includes(order.status));
+    const [ordersLoaded] = await Promise.all([
+      loadAdminOrders(),
+      stockChanged ? loadAdminProducts() : Promise.resolve(true)
+    ]);
+    if (ordersLoaded) {
+      ordersMessage.textContent = `Order ${orderStatusLabels[button.dataset.orderStatus].toLowerCase()}.`;
+    }
+  } catch (error) {
+    ordersMessage.textContent = `Order update nahi hua: ${error.message}`;
+    ordersMessage.classList.add("error");
+    card.querySelectorAll("button").forEach(item => { item.disabled = false; });
+  }
+});
+
 document.getElementById("adminSearch").addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
@@ -357,6 +467,23 @@ document.getElementById("adminNextPage").addEventListener("click", () => {
   currentPage += 1;
   loadAdminProducts();
 });
+document.getElementById("ordersPreviousPage").addEventListener("click", () => {
+  if (ordersPage === 0) return;
+  ordersPage -= 1;
+  loadAdminOrders();
+});
+document.getElementById("ordersNextPage").addEventListener("click", () => {
+  if ((ordersPage + 1) * ordersPageSize >= totalOrders) return;
+  ordersPage += 1;
+  loadAdminOrders();
+});
+document.getElementById("refreshOrders").addEventListener("click", loadAdminOrders);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && adminToken) loadAdminOrders();
+});
+setInterval(() => {
+  if (document.visibilityState === "visible" && adminToken) loadAdminOrders();
+}, 30000);
 document.getElementById("cancelEdit").addEventListener("click", resetForm);
 document.getElementById("addProduct").addEventListener("click", () => {
   resetForm();

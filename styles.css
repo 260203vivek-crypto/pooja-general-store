@@ -193,6 +193,28 @@ body {
 .store-address strong { font-size:14px; }
 .store-address span { color:#dce7df; }
 .store-address a { color:#ffe0ad; font-weight:700; font-size:14px; text-decoration:none; }
+.order-tracker {
+  max-width:1180px; margin:0 auto 60px; padding:28px;
+  border:1px solid #ebe5da; border-radius:18px; background:white;
+}
+.order-tracker h2 { margin:0; font-family:"Playfair Display",serif; font-size:30px; }
+.order-tracker > p:not(.eyebrow) { color:#77796f; }
+.order-tracker form { display:flex; gap:10px; max-width:620px; }
+.order-tracker input {
+  flex:1; min-width:0; border:1px solid var(--line); border-radius:9px;
+  padding:12px; font:inherit;
+}
+.order-tracker button {
+  border:0; border-radius:999px; padding:12px 18px;
+  background:var(--green); color:white; font-weight:800; cursor:pointer;
+}
+.order-tracker #orderStatusOutput { overflow-wrap:anywhere; font-weight:700; }
+.order-tracker #orderStatusItems { padding-left:20px; color:#55584f; }
+.checkout-status { overflow-wrap:anywhere; color:#55584f; font-size:12px; }
+.checkout-whatsapp-fallback {
+  display:block; margin-top:10px; color:#188b49; text-align:center; font-weight:700;
+}
+.checkout-whatsapp-fallback[hidden] { display:none; }
 .store-details { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:14px; }
 .store-details p { margin:0; color:#f9e8ef; font-size:13px; }
 .install-button {
@@ -272,5 +294,7 @@ body {
   .price { font-size:15px; }
   .add-button { width:34px; height:34px; }
   .contact { margin:0 16px 30px; flex-direction:column; align-items:flex-start; gap:24px; padding:36px 24px; }
+  .order-tracker { margin:0 16px 30px; padding:24px 18px; }
+  .order-tracker form { flex-direction:column; align-items:stretch; }
   .whatsapp { max-width:100%; }
 }
