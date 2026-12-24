@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shop Admin - Pooja General Store</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">PG</div>
+      <div><strong>Pooja General Store</strong><span>Product Admin</span></div>
+    </div>
+    <a class="admin-link" href="index.html">Dukan dekhein</a>
+  </header>
+
+  <main class="admin-page">
+    <section class="admin-head">
+      <div>
+        <p class="eyebrow">PRODUCT MANAGEMENT</p>
+        <h1>Shop ki sabhi cheezein</h1>
+      </div>
+      <button class="primary-button" id="addProduct" type="button">+ Product add karein</button>
+    </section>
+
+    <section class="admin-layout">
+      <form class="product-form" id="productForm">
+        <input type="hidden" id="productId">
+        <label>Product naam
+          <input id="name" required placeholder="Jaise: Surf Excel 1kg">
+        </label>
+        <div class="form-row">
+          <label>Category
+            <select id="category" required>
+              <option>Grocery</option>
+              <option>Cosmetic</option>
+              <option>Pooja</option>
+              <option>Suhaag</option>
+            </select>
+          </label>
+          <label>Price (₹)
+            <input id="price" type="number" min="0" required placeholder="120">
+          </label>
+        </div>
+        <label>Pack / quantity
+          <input id="unit" placeholder="Jaise: 1 kg, 500 ml">
+        </label>
+        <label>Emoji (photo nahi hai to)
+          <input id="emoji" maxlength="4" placeholder="🧴">
+        </label>
+        <label>Product photo
+          <input id="imageFile" type="file" accept="image/*">
+        </label>
+        <input id="image" type="hidden">
+        <img id="imagePreview" class="image-preview" alt="Product preview">
+        <div class="form-actions">
+          <button class="primary-button" type="submit" id="saveProduct">Save product</button>
+          <button class="secondary-button" type="button" id="cancelEdit">Cancel</button>
+        </div>
+      </form>
+
+      <section class="product-manager">
+        <div class="manager-title">
+          <h2>Products</h2>
+          <strong id="productCount">0</strong>
+        </div>
+        <div id="adminProducts" class="admin-products"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="admin.js"></script>
+</body>
+</html>

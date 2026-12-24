@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ef5a1f">
+  <title>Pooja General Store</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">PG</div>
+      <div>
+        <strong>Pooja General Store</strong>
+        <span>Har roz ki zaroorat</span>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a class="admin-link" href="admin.html">Admin</a>
+      <button class="cart-button" id="cartButton" type="button" aria-label="Shopping cart">
+        <span class="cart-icon">Bag</span>
+        <span id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">AAPKE NAZDEEK</p>
+        <h1>Ghar ki har zaroorat,<br><em>ab ek click par.</em></h1>
+        <p class="hero-copy">Rozmarra ke saman se lekar cosmetic aur pooja needs tak — sab kuch bharosemand quality mein.</p>
+        <a class="hero-action" href="#products">Shopping shuru karein <span>→</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="sun"></div>
+        <div class="bag">
+          <span class="bag-label">POOJA</span>
+          <span class="bottle bottle-a"></span>
+          <span class="bottle bottle-b"></span>
+          <span class="leaf leaf-a"></span>
+          <span class="leaf leaf-b"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="shop" id="products">
+      <div class="shop-heading">
+        <div>
+          <p class="eyebrow">HAMARI DUKAN</p>
+          <h2>Popular products</h2>
+        </div>
+        <label class="search">
+          <span>Search</span>
+          <input id="searchInput" type="search" placeholder="Search karein">
+        </label>
+      </div>
+
+      <div class="filters" id="filters" aria-label="Product categories">
+        <button class="active" data-category="All" type="button">Sabhi</button>
+        <button data-category="Grocery" type="button">Kirana</button>
+        <button data-category="Cosmetic" type="button">Cosmetic</button>
+        <button data-category="Pooja" type="button">Pooja</button>
+        <button data-category="Suhaag" type="button">Suhaag</button>
+      </div>
+
+      <div class="product-grid" id="productGrid"></div>
+    </section>
+
+    <section class="contact">
+      <div>
+        <p class="eyebrow">HAM SE JUDEIN</p>
+        <h2>Aaj hi order karein</h2>
+        <p>Home delivery aur daily product availability ke liye WhatsApp par message karein.</p>
+      </div>
+      <a class="whatsapp" id="whatsappLink" href="#" target="_blank" rel="noopener">
+        <span class="wa-icon">WhatsApp</span>
+        <span>Order on WhatsApp</span>
+      </a>
+    </section>
+  </main>
+
+  <aside class="cart-drawer" id="cartDrawer" aria-hidden="true">
+    <div class="cart-header">
+      <h2>Aapka cart</h2>
+      <button id="closeCart" type="button" aria-label="Close cart">×</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="cart-footer">
+      <div class="total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
+      <button class="checkout" id="checkoutButton" type="button">WhatsApp par order bhejein</button>
+    </div>
+  </aside>
+  <div class="overlay" id="overlay"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
