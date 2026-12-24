@@ -28,8 +28,8 @@ photos. Customers can read active products and public product photos.
 - Sign in at `/admin.html` with the email and password created in Supabase.
 - Add products one at a time and select a photo from the phone. Photos must be
   JPEG, PNG, WebP, or GIF and no larger than 10 MB.
-- For a large initial list, use **10,000 products CSV se import karein** in the
-  admin page. The CSV needs `Name` and `Price`; it can also include
+- For a large initial list, use CSV import in the admin page. The CSV needs
+  `Name` and `Price`; it can also include
   `Product ID`, `Category`, `Unit`, `Image URL`, `Available`, `Stock`, and
   `Offer Price`. Existing products with the same Product ID are updated; new
   IDs are inserted.
@@ -43,6 +43,9 @@ photos. Customers can read active products and public product photos.
   order.
 
 The public shop reads the same database, so active product changes are shared
-with customers within about 30 seconds. Search, category, price range, and
-pagination are queried from the database so a large catalog does not need to
-load all 10,000 products at once.
+with customers within about 30 seconds. Customer pages fetch 24 products at a
+time; the admin list fetches 100 at a time and searches in the database. There
+is no application limit of 10,000 products, though practical capacity and
+response times depend on the Supabase plan and the size of product photos/CSV
+data. Rerun `supabase-setup.sql` after updates to apply its additive columns
+and search indexes.

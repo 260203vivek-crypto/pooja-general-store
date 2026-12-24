@@ -7,6 +7,11 @@ const list = document.getElementById("adminProducts");
 const adminMessage = document.getElementById("adminMessage");
 let adminToken = sessionStorage.getItem("poojaStoreAccessToken") || "";
 let products = [];
+let totalProducts = 0;
+let currentPage = 0;
+const adminPageSize = 100;
+let productRequest = 0;
+let searchTimer;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -29,13 +34,29 @@ function showAdmin() {
 }
 
 async function loadAdminProducts() {
+  const requestId = ++productRequest;
   setMessage("Products load ho rahe hain...");
   try {
-    products = await fetchProducts({ token: adminToken, includeInactive: true });
+    const result = await fetchAdminProducts({
+      token: adminToken,
+      search: document.getElementById("adminSearch").value,
+      page: currentPage,
+      pageSize: adminPageSize
+    });
+    if (requestId !== productRequest) return false;
+    totalProducts = result.total;
+    if (currentPage > 0 && currentPage * adminPageSize >= totalProducts) {
+      currentPage -= 1;
+      return loadAdminProducts();
+    }
+    products = result.products;
     render();
-    setMessage(`${products.length.toLocaleString("en-IN")} products load hue.`);
+    setMessage(`${totalProducts.toLocaleString("en-IN")} products mile.`);
+    return true;
   } catch (error) {
+    if (requestId !== productRequest) return false;
     setMessage(`Products load nahi hue: ${error.message}`, true);
+    return false;
   }
 }
 
@@ -120,13 +141,9 @@ function editProduct(id) {
 }
 
 function render() {
-  const search = document.getElementById("adminSearch").value.trim().toLocaleLowerCase();
-  const matches = products.filter(product =>
-    `${product.name} ${product.category} ${product.sku}`.toLocaleLowerCase().includes(search)
-  );
-  const visible = matches.slice(0, 100);
-  document.getElementById("productCount").textContent = products.length.toLocaleString("en-IN");
-  list.innerHTML = visible.map(product => `
+  const pageCount = Math.ceil(totalProducts / adminPageSize);
+  document.getElementById("productCount").textContent = totalProducts.toLocaleString("en-IN");
+  list.innerHTML = products.map(product => `
     <article class="admin-product">
       ${product.image_url
         ? `<img class="admin-thumb" src="${escapeHtml(product.image_url)}" alt="${escapeHtml(product.name)}" loading="lazy">`
@@ -150,9 +167,12 @@ function render() {
       </div>
     </article>
   `).join("");
-  if (matches.length > 100) {
-    list.insertAdjacentHTML("beforeend", `<p class="admin-list-note">100 results dikh rahe hain. Aur products dhoondhne ke liye search ko narrow karein.</p>`);
-  }
+  const pagination = document.getElementById("adminPagination");
+  pagination.hidden = pageCount <= 1;
+  document.getElementById("adminPreviousPage").disabled = currentPage === 0;
+  document.getElementById("adminNextPage").disabled = currentPage >= pageCount - 1;
+  document.getElementById("adminPageStatus").textContent =
+    pageCount ? `${currentPage + 1} / ${pageCount} pages · ${totalProducts.toLocaleString("en-IN")} products` : "Koi product nahi mila.";
 }
 
 function parseCsv(text) {
@@ -289,12 +309,10 @@ form.addEventListener("submit", async event => {
     if (imageFile) product.image_url = await uploadProductImage(imageFile, sku, adminToken);
     const savedProduct = await saveProduct(product, adminToken);
     if (!savedProduct) throw new Error("Product save response nahi mila.");
-    const existingIndex = products.findIndex(item => String(item.id) === String(savedProduct.id));
-    if (existingIndex === -1) products.unshift(savedProduct);
-    else products[existingIndex] = savedProduct;
-    render();
     resetForm();
-    setMessage("Product save ho gaya. Customer app mein 30 seconds ke andar ya refresh par update ho jayega.");
+    if (await loadAdminProducts()) {
+      setMessage("Product save ho gaya. Customer app mein 30 seconds ke andar ya refresh par update ho jayega.");
+    }
   } catch (error) {
     setMessage(`Product save nahi hua: ${error.message}`, true);
   } finally {
@@ -315,16 +333,30 @@ list.addEventListener("click", async event => {
   button.disabled = true;
   try {
     await deleteProduct(id, adminToken);
-    products = products.filter(item => String(item.id) !== String(id));
-    render();
-    setMessage("Product delete ho gaya.");
+    if (await loadAdminProducts()) setMessage("Product delete ho gaya.");
   } catch (error) {
     setMessage(`Delete nahi hua: ${error.message}`, true);
     button.disabled = false;
   }
 });
 
-document.getElementById("adminSearch").addEventListener("input", render);
+document.getElementById("adminSearch").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    currentPage = 0;
+    loadAdminProducts();
+  }, 250);
+});
+document.getElementById("adminPreviousPage").addEventListener("click", () => {
+  if (currentPage === 0) return;
+  currentPage -= 1;
+  loadAdminProducts();
+});
+document.getElementById("adminNextPage").addEventListener("click", () => {
+  if ((currentPage + 1) * adminPageSize >= totalProducts) return;
+  currentPage += 1;
+  loadAdminProducts();
+});
 document.getElementById("cancelEdit").addEventListener("click", resetForm);
 document.getElementById("addProduct").addEventListener("click", () => {
   resetForm();
@@ -338,8 +370,10 @@ document.getElementById("csvFile").addEventListener("change", async event => {
     const records = recordsFromCsv(await file.text());
     setMessage(`${records.length.toLocaleString("en-IN")} products import ho rahe hain...`);
     await importProducts(records, adminToken);
-    await loadAdminProducts();
-    setMessage(`${records.length.toLocaleString("en-IN")} products import ho gaye.`);
+    currentPage = 0;
+    if (await loadAdminProducts()) {
+      setMessage(`${records.length.toLocaleString("en-IN")} products import ho gaye.`);
+    }
   } catch (error) {
     setMessage(`CSV import nahi hua: ${error.message}`, true);
   } finally {

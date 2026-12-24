@@ -63,9 +63,9 @@ async function fetchCustomerProducts({ search = "", category = "All", minPrice =
     active: "eq.true",
     limit: String(pageSize),
     offset: String(page * pageSize),
-    order: sort === "price-low" ? "price.asc,name.asc"
-      : sort === "price-high" ? "price.desc,name.asc"
-        : "name.asc"
+    order: sort === "price-low" ? "price.asc,name.asc,id.asc"
+      : sort === "price-high" ? "price.desc,name.asc,id.asc"
+        : "name.asc,id.asc"
   });
   if (category !== "All") params.set("category", `eq.${category}`);
   const normalizedSearch = search
@@ -93,6 +93,33 @@ async function fetchCustomerProducts({ search = "", category = "All", minPrice =
   }
   const contentRange = headers.get("content-range") || "";
   const total = Number(contentRange.split("/").pop());
+  return { products: data, total: Number.isFinite(total) ? total : data.length };
+}
+
+async function fetchAdminProducts({ search = "", page = 0, pageSize = 100, token } = {}) {
+  const params = new URLSearchParams({
+    select: "*",
+    limit: String(pageSize),
+    offset: String(page * pageSize),
+    order: "name.asc,id.asc"
+  });
+  const normalizedSearch = search
+    .replace(/[^\p{L}\p{N}._\-\s]/gu, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (normalizedSearch) {
+    const pattern = `*${normalizedSearch}*`;
+    params.set("or", `(name.ilike.${pattern},category.ilike.${pattern},sku.ilike.${pattern})`);
+  }
+
+  const { data, headers } = await supabaseRequest(`/rest/v1/products?${params}`, {
+    headers: { Prefer: "count=exact" },
+    token
+  });
+  if (!Array.isArray(data)) {
+    throw new Error("Supabase ne product list ka sahi response nahi diya.");
+  }
+  const total = Number((headers.get("content-range") || "").split("/").pop());
   return { products: data, total: Number.isFinite(total) ? total : data.length };
 }
 
