@@ -12,6 +12,7 @@ body { background:#f7f4ed; }
 .login-card h1 { margin:0 0 22px; font-family:"Playfair Display",serif; font-size:36px; }
 .login-card label { width:100%; display:flex; flex-direction:column; gap:8px; font-size:13px; font-weight:700; }
 .login-card input { width:100%; border:1px solid var(--line); border-radius:9px; padding:12px; font:inherit; }
+.login-card label + label { margin-top:12px; }
 .login-card .primary-button { width:100%; margin-top:8px; }
 .login-error { min-height:20px; color:#b83c12; font-size:13px; margin:8px 0; }
 .back-link { color:#77796f; font-size:13px; margin-top:16px; }
@@ -41,6 +42,18 @@ body { background:#f7f4ed; }
 .manager-title h2 { margin:0; }
 .manager-title strong { background:var(--cream); border-radius:999px; min-width:34px; height:34px; display:grid; place-items:center; }
 .admin-products { padding:8px 20px 18px; }
+.admin-search, .csv-import {
+  display:flex; flex-direction:column; gap:8px; margin:16px 20px 0;
+  font-size:13px; font-weight:700;
+}
+.admin-search input, .csv-import input {
+  border:1px solid var(--line); border-radius:9px; padding:10px 12px;
+  background:white; font:inherit;
+}
+.csv-import { padding:14px; background:#f7f4ed; border-radius:10px; }
+.csv-import small { font-size:11px; color:#77796f; font-weight:400; }
+.admin-message { min-height:20px; margin:12px 20px 0; color:var(--green); font-size:13px; }
+.admin-message.error { color:#b83c12; }
 .admin-product {
   display:grid; grid-template-columns:62px 1fr auto auto; gap:12px; align-items:center;
   border-bottom:1px solid #eee8dc; padding:12px 0;

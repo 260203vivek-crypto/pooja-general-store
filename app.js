@@ -1,85 +1,99 @@
-const defaultProducts = [
-  { id: 1, name: "Aata / Atta", category: "Grocery", price: 48, emoji: "🌾", unit: "1 kg" },
-  { id: 2, name: "Sunflower Oil", category: "Grocery", price: 165, emoji: "🧴", unit: "1 litre" },
-  { id: 3, name: "Shahi Rice", category: "Grocery", price: 92, emoji: "🍚", unit: "1 kg" },
-  { id: 4, name: "Tur Dal", category: "Grocery", price: 148, emoji: "🫘", unit: "1 kg" },
-  { id: 5, name: "Face Cream", category: "Cosmetic", price: 120, emoji: "🧴", unit: "50 g" },
-  { id: 6, name: "Hair Oil", category: "Cosmetic", price: 95, emoji: "✨", unit: "200 ml" },
-  { id: 7, name: "Soap Combo", category: "Cosmetic", price: 140, emoji: "🧼", unit: "4 pcs" },
-  { id: 8, name: "Shampoo", category: "Cosmetic", price: 180, emoji: "🧴", unit: "340 ml" },
-  { id: 9, name: "Pooja Oil", category: "Pooja", price: 85, emoji: "🪔", unit: "500 ml" },
-  { id: 10, name: "Agarbatti", category: "Pooja", price: 60, emoji: "🪶", unit: "1 pack" },
-  { id: 11, name: "Pooja Thali", category: "Pooja", price: 350, emoji: "🥘", unit: "1 pc" },
-  { id: 12, name: "Sindoor", category: "Pooja", price: 35, emoji: "🔴", unit: "1 pack" },
-  { id: 13, name: "Chooda Set", category: "Suhaag", price: 750, emoji: "💛", unit: "1 set" },
-  { id: 14, name: "Bindi Set", category: "Suhaag", price: 45, emoji: "🔴", unit: "12 pcs" },
-  { id: 15, name: "Chunni", category: "Suhaag", price: 299, emoji: "🧣", unit: "1 pc" },
-  { id: 16, name: "Shringar Box", category: "Suhaag", price: 499, emoji: "🎁", unit: "1 box" }
-];
-const savedProducts = localStorage.getItem("poojaStoreProducts");
-const products = savedProducts ? JSON.parse(savedProducts) : defaultProducts;
-
 const grid = document.getElementById("productGrid");
 const searchInput = document.getElementById("searchInput");
 const filters = document.getElementById("filters");
+const pageSize = 24;
+let products = [];
 let category = "All";
+let currentPage = 0;
 let cart = {};
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
 function formatPrice(value) {
-  return `₹${value}`;
+  return `₹${Number(value).toLocaleString("en-IN")}`;
+}
+
+function filteredProducts() {
+  const search = searchInput.value.trim().toLocaleLowerCase();
+  return products.filter(product =>
+    (category === "All" || product.category === category) &&
+    (!search || `${product.name} ${product.category} ${product.sku}`.toLocaleLowerCase().includes(search))
+  );
 }
 
 function renderProducts() {
-  const search = searchInput.value.trim().toLowerCase();
-  const visible = products.filter(product =>
-    (category === "All" || product.category === category) &&
-    (!search || product.name.toLowerCase().includes(search))
-  );
+  const visible = filteredProducts();
+  const pageCount = Math.ceil(visible.length / pageSize);
+  currentPage = Math.min(currentPage, Math.max(pageCount - 1, 0));
+  const pageProducts = visible.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
 
-  grid.innerHTML = visible.map(product => `
-    <article class="product-card">
-      <div class="product-visual">
-        <span class="product-category">${product.category}</span>
-        ${product.image
-          ? `<img class="product-image" src="${product.image}" alt="${product.name}">`
-          : `<span>${product.emoji}</span>`}
-      </div>
-      <div class="product-info">
-        <h3>${product.name}</h3>
-        <div class="product-meta">
-          <span class="price">${formatPrice(product.price)}</span>
-          <button class="add-button" type="button" data-id="${product.id}" aria-label="${product.name} cart mein dalein">+</button>
+  if (!products.length) {
+    grid.innerHTML = `<p class="catalog-status">Abhi products nahi hain. Dukan se jald hi products add honge.</p>`;
+  } else if (!visible.length) {
+    grid.innerHTML = `<p class="catalog-status">Is search mein koi product nahi mila.</p>`;
+  } else {
+    grid.innerHTML = pageProducts.map(product => `
+      <article class="product-card">
+        <div class="product-visual">
+          <span class="product-category">${escapeHtml(product.category)}</span>
+          ${product.image_url
+            ? `<img class="product-image" src="${escapeHtml(product.image_url)}" alt="${escapeHtml(product.name)}" loading="lazy">`
+            : `<span>${escapeHtml(product.emoji || "📦")}</span>`}
         </div>
-      </div>
-    </article>
-  `).join("");
+        <div class="product-info">
+          <h3>${escapeHtml(product.name)}</h3>
+          ${product.unit ? `<small>${escapeHtml(product.unit)}</small>` : ""}
+          <div class="product-meta">
+            <span class="price">${formatPrice(product.price)}</span>
+            <button class="add-button" type="button" data-id="${escapeHtml(product.id)}" aria-label="${escapeHtml(product.name)} cart mein dalein">+</button>
+          </div>
+        </div>
+      </article>
+    `).join("");
+  }
+
+  const pagination = document.getElementById("productPagination");
+  pagination.hidden = pageCount <= 1;
+  document.getElementById("previousPage").disabled = currentPage === 0;
+  document.getElementById("nextPage").disabled = currentPage >= pageCount - 1;
+  document.getElementById("pageStatus").textContent =
+    pageCount ? `${currentPage + 1} / ${pageCount} · ${visible.length} products` : "";
 }
 
 function cartItems() {
-  return Object.keys(cart).map(id => ({
-    product: products.find(item => item.id === Number(id)),
-    qty: cart[id]
-  }));
+  return Object.entries(cart).map(([id, qty]) => ({
+    product: products.find(item => String(item.id) === id),
+    qty
+  })).filter(item => item.product);
 }
 
 function renderCart() {
   const items = cartItems();
   const count = items.reduce((sum, item) => sum + item.qty, 0);
-  const total = items.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+  const total = items.reduce((sum, item) => sum + Number(item.product.price) * item.qty, 0);
   document.getElementById("cartCount").textContent = count;
   document.getElementById("cartTotal").textContent = formatPrice(total);
-
   document.getElementById("cartItems").innerHTML = items.length ? items.map(item => `
     <div class="cart-row">
-      <div class="emoji">${item.product.emoji}</div>
+      ${item.product.image_url
+        ? `<img class="emoji" src="${escapeHtml(item.product.image_url)}" alt="">`
+        : `<div class="emoji">${escapeHtml(item.product.emoji || "📦")}</div>`}
       <div>
-        <strong>${item.product.name}</strong>
-        <small>${item.product.unit} · ${formatPrice(item.product.price)}</small>
+        <strong>${escapeHtml(item.product.name)}</strong>
+        <small>${escapeHtml(item.product.unit || "")} · ${formatPrice(item.product.price)}</small>
       </div>
       <div class="qty">
-        <button type="button" data-action="minus" data-id="${item.product.id}">−</button>
+        <button type="button" data-action="minus" data-id="${escapeHtml(item.product.id)}">−</button>
         <span>${item.qty}</span>
-        <button type="button" data-action="plus" data-id="${item.product.id}">+</button>
+        <button type="button" data-action="plus" data-id="${escapeHtml(item.product.id)}">+</button>
       </div>
     </div>
   `).join("") : `<div class="empty-cart">Aapka cart abhi khaali hai</div>`;
@@ -100,7 +114,7 @@ function closeCart() {
 grid.addEventListener("click", event => {
   const button = event.target.closest(".add-button");
   if (!button) return;
-  const id = button.dataset.id;
+  const id = String(button.dataset.id);
   cart[id] = (cart[id] || 0) + 1;
   renderCart();
   openCart();
@@ -112,10 +126,22 @@ filters.addEventListener("click", event => {
   filters.querySelectorAll("button").forEach(item => item.classList.remove("active"));
   button.classList.add("active");
   category = button.dataset.category;
+  currentPage = 0;
   renderProducts();
 });
 
-searchInput.addEventListener("input", renderProducts);
+searchInput.addEventListener("input", () => {
+  currentPage = 0;
+  renderProducts();
+});
+document.getElementById("previousPage").addEventListener("click", () => {
+  currentPage -= 1;
+  renderProducts();
+});
+document.getElementById("nextPage").addEventListener("click", () => {
+  currentPage += 1;
+  renderProducts();
+});
 document.getElementById("cartButton").addEventListener("click", openCart);
 document.getElementById("closeCart").addEventListener("click", closeCart);
 document.getElementById("overlay").addEventListener("click", closeCart);
@@ -123,7 +149,7 @@ document.getElementById("overlay").addEventListener("click", closeCart);
 document.getElementById("cartItems").addEventListener("click", event => {
   const button = event.target.closest("button");
   if (!button) return;
-  const id = button.dataset.id;
+  const id = String(button.dataset.id);
   if (button.dataset.action === "plus") cart[id] += 1;
   if (button.dataset.action === "minus") {
     cart[id] -= 1;
@@ -132,20 +158,18 @@ document.getElementById("cartItems").addEventListener("click", event => {
   renderCart();
 });
 
-function createOrderLink() {
+function createOrderMessage() {
   const items = cartItems();
-  if (!items.length) return "N/A";
   const lines = items.map(item =>
-    `• ${item.product.name} x ${item.qty} = ${formatPrice(item.product.price * item.qty)}`
+    `• ${item.product.name} x ${item.qty} = ${formatPrice(Number(item.product.price) * item.qty)}`
   );
-  const total = items.reduce((sum, item) => sum + item.product.price * item.qty, 0);
+  const total = items.reduce((sum, item) => sum + Number(item.product.price) * item.qty, 0);
   return `Namaste Pooja General Store, mujhe ye order karna hai:\n\n${lines.join("\n")}\n\nTotal: ${formatPrice(total)}`;
 }
 
 function openWhatsApp() {
-  const phone = "919893822480";
-  const message = encodeURIComponent(createOrderLink());
-  window.open(`https://wa.me/${phone}?text=${message}`, "_blank", "noopener");
+  const message = encodeURIComponent(createOrderMessage());
+  window.open(`https://wa.me/919893822480?text=${message}`, "_blank", "noopener");
 }
 
 document.getElementById("checkoutButton").addEventListener("click", openWhatsApp);
@@ -153,5 +177,15 @@ document.getElementById("whatsappLink").href =
   "https://wa.me/919893822480?text=" +
   encodeURIComponent("Namaste Pooja General Store, mujhe products ke baare mein jaankari chahiye.");
 
-renderProducts();
+async function loadCatalog() {
+  try {
+    products = await fetchProducts();
+    renderProducts();
+  } catch (error) {
+    grid.innerHTML = `<p class="catalog-status">Products load nahi ho paaye. Thodi der baad page dobara kholen.</p>`;
+    console.error("Catalog load failed:", error);
+  }
+}
+
 renderCart();
+loadCatalog();

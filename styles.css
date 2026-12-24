@@ -129,6 +129,15 @@ body {
 .filters button.active { background:var(--green); border-color:var(--green); color:white; }
 
 .product-grid { display:grid; grid-template-columns: repeat(4,1fr); gap:18px; }
+.catalog-status { grid-column:1/-1; text-align:center; color:#77796f; padding:40px 12px; }
+.product-pagination {
+  display:flex; justify-content:center; align-items:center; gap:18px; margin-top:28px;
+}
+.product-pagination button {
+  border:1px solid var(--line); border-radius:999px; background:white;
+  padding:10px 16px; color:var(--ink); font:inherit; font-weight:700; cursor:pointer;
+}
+.product-pagination button:disabled { opacity:.45; cursor:not-allowed; }
 .product-card {
   border:1px solid #ebe5da; border-radius:14px; overflow:hidden; background:white;
   transition:.25s ease;

@@ -65,7 +65,14 @@
         <button data-category="Suhaag" type="button">Suhaag</button>
       </div>
 
-      <div class="product-grid" id="productGrid"></div>
+      <div class="product-grid" id="productGrid">
+        <p class="catalog-status">Products load ho rahe hain...</p>
+      </div>
+      <div class="product-pagination" id="productPagination" hidden>
+        <button type="button" id="previousPage">Pichhle</button>
+        <span id="pageStatus"></span>
+        <button type="button" id="nextPage">Agla</button>
+      </div>
     </section>
 
     <section class="contact">
@@ -94,6 +101,7 @@
   </aside>
   <div class="overlay" id="overlay"></div>
 
+  <script src="supabase.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
