@@ -1,10 +1,10 @@
 :root {
-  --orange: #e95a1f;
-  --orange-dark: #b83c12;
-  --cream: #f7f1e7;
-  --ink: #252821;
-  --green: #2f6544;
-  --line: #ded7ca;
+  --orange: #a33569;
+  --orange-dark: #74244c;
+  --cream: #fbf0f5;
+  --ink: #30232b;
+  --green: #713354;
+  --line: #ead6e1;
 }
 
 * { box-sizing: border-box; }
@@ -22,8 +22,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid rgba(37,40,33,.08);
-  background: rgba(255,253,248,.94);
+  border-bottom: 1px solid rgba(72,39,58,.1);
+  background: rgba(255,251,253,.95);
   position: sticky;
   top: 0;
   z-index: 20;
@@ -32,10 +32,7 @@ body {
 
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand-mark {
-  width: 44px; height: 44px; display: grid; place-items: center;
-  border: 2px solid var(--orange); border-radius: 50%;
-  color: var(--orange); font-family: "Playfair Display", serif;
-  font-size: 17px;
+  width: 46px; height: 46px; display: block; object-fit: contain; flex:0 0 auto;
 }
 .brand strong { display: block; font-family: "Playfair Display", serif; font-size: 20px; }
 .brand span { display: block; color: #77796f; font-size: 12px; margin-top: 2px; }
@@ -84,34 +81,34 @@ body {
 
 .hero-art {
   position: relative;
-  background: #ecc67a;
+  background: #e7b8ce;
   min-height: 480px;
   clip-path: ellipse(78% 92% at 78% 52%);
 }
 .sun {
   position: absolute; width: 300px; height: 300px; border-radius: 50%;
-  background: #f4d9a0; right: 28px; top: 80px; opacity: .85;
+  background: #f5d9e6; right: 28px; top: 80px; opacity: .9;
 }
 .bag {
   position: absolute; width: 240px; height: 260px; right: 90px; bottom: 32px;
-  background: #d48b32; border-radius: 8px 8px 28px 28px;
-  transform: rotate(-4deg); box-shadow: 18px 24px 40px rgba(121,74,29,.18);
+  background: #a33569; border-radius: 8px 8px 28px 28px;
+  transform: rotate(-4deg); box-shadow: 18px 24px 40px rgba(92,35,66,.2);
 }
 .bag:before {
   content: ""; position: absolute; width: 112px; height: 90px;
-  border: 9px solid #b66e24; border-bottom: 0; border-radius: 70px 70px 0 0;
+  border: 9px solid #74244c; border-bottom: 0; border-radius: 70px 70px 0 0;
   left: 64px; top: -58px;
 }
 .bag-label {
   position: absolute; inset: 100px 44px auto; text-align: center;
-  border: 2px solid #f2dba8; color: #f7e7c1; padding: 12px 0;
+  border: 2px solid #f3cddd; color: #fff0f6; padding: 12px 0;
   font-family: "Playfair Display", serif; font-size: 24px; letter-spacing: .12em;
 }
 .bottle { position: absolute; bottom: 65px; width: 38px; height: 125px; border-radius: 8px 8px 4px 4px; }
-.bottle-a { left: 24px; background: #aebc80; transform: rotate(-13deg); }
-.bottle-b { right: 22px; background: #f7ecd1; transform: rotate(12deg); }
+.bottle-a { left: 24px; background: #d789aa; transform: rotate(-13deg); }
+.bottle-b { right: 22px; background: #fff0f6; transform: rotate(12deg); }
 .bottle:before { content: ""; position: absolute; width: 18px; height: 28px; background: inherit; left: 10px; top: -24px; border-radius: 4px 4px 0 0; }
-.leaf { position:absolute; width:90px; height:42px; border-radius:100% 0 100% 0; background:#5f7d4d; }
+.leaf { position:absolute; width:90px; height:42px; border-radius:100% 0 100% 0; background:#713354; }
 .leaf-a { left:-35px; top:45px; transform:rotate(25deg); }
 .leaf-b { right:-20px; top:25px; transform:rotate(-35deg); }
 
@@ -229,7 +226,7 @@ body {
   .topbar { height:68px; padding:0 16px; }
   .brand strong { font-size:16px; }
   .brand span { display:none; }
-  .brand-mark { width:38px; height:38px; }
+  .brand-mark { width:40px; height:40px; }
   .hero { grid-template-columns:1fr; min-height:auto; }
   .hero > div:first-child { padding:54px 20px 46px; }
   .hero h1 { font-size:46px; }

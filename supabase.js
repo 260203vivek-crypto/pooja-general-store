@@ -3,12 +3,18 @@ const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_gTWfjxbBYkEnKOBxtwOFOQ_ou3XvxTr
 const PRODUCT_PAGE_SIZE = 1000;
 
 async function supabaseRequest(path, options = {}) {
-  const headers = new Headers(options.headers || {});
+  const { token, ...requestOptions } = options;
+  const headers = new Headers(requestOptions.headers || {});
   headers.set("apikey", SUPABASE_PUBLISHABLE_KEY);
-  headers.set("Authorization", `Bearer ${options.token || SUPABASE_PUBLISHABLE_KEY}`);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  } else {
+    headers.delete("Authorization");
+  }
 
   const response = await fetch(`${SUPABASE_URL}${path}`, {
-    ...options,
+    ...requestOptions,
+    cache: "no-store",
     headers
   });
   const responseText = await response.text();

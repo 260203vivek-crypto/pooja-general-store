@@ -1,4 +1,4 @@
-const CACHE_NAME = "pooja-store-shell-v3";
+const CACHE_NAME = "pooja-store-shell-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,7 +12,8 @@ const APP_SHELL = [
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./icons/icon-maskable-512.png"
+  "./icons/icon-maskable-512.png",
+  "./icons/logo.svg"
 ];
 
 self.addEventListener("install", event => {
