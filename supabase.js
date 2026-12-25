@@ -63,7 +63,8 @@ async function fetchCustomerProducts({ search = "", category = "All", minPrice =
     active: "eq.true",
     limit: String(pageSize),
     offset: String(page * pageSize),
-    order: sort === "price-low" ? "price.asc,name.asc,id.asc"
+    order: sort === "newest" ? "created_at.desc,id.desc"
+      : sort === "price-low" ? "price.asc,name.asc,id.asc"
       : sort === "price-high" ? "price.desc,name.asc,id.asc"
         : "name.asc,id.asc"
   });

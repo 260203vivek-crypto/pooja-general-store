@@ -19,6 +19,7 @@ body { background:#f7f4ed; }
 .admin-page { max-width:1180px; margin:0 auto; padding:48px 24px 80px; }
 .admin-head { display:flex; align-items:end; justify-content:space-between; margin-bottom:28px; }
 .admin-head h1 { margin:0; font-family:"Playfair Display",serif; font-size:46px; }
+.admin-head-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
 .primary-button, .secondary-button {
   border:0; border-radius:999px; padding:13px 18px; font-weight:800; cursor:pointer;
 }
@@ -78,6 +79,22 @@ body { background:#f7f4ed; }
 .settings-form input { width:100%; min-width:0; border:1px solid var(--line); border-radius:9px; padding:11px 12px; font:inherit; }
 .settings-message { color:var(--green); }
 .settings-form button { white-space:nowrap; }
+.quick-add-dialog {
+  width:min(520px,calc(100% - 28px)); max-height:90vh; padding:0;
+  border:1px solid #ebe5da; border-radius:16px; background:white;
+  color:var(--ink); box-shadow:0 24px 70px rgba(31,31,25,.25);
+}
+.quick-add-dialog::backdrop { background:rgba(35,36,31,.48); }
+.quick-add-form { display:flex; flex-direction:column; gap:16px; padding:20px; }
+.quick-add-form .manager-title { padding:0 0 14px; }
+.quick-add-form .manager-title h2 { margin:0; font-family:"Playfair Display",serif; font-size:22px; }
+.quick-add-form label { display:flex; flex-direction:column; gap:8px; font-size:13px; font-weight:700; }
+.quick-add-form input, .quick-add-form select {
+  width:100%; min-width:0; border:1px solid var(--line); border-radius:9px;
+  padding:11px 12px; background:white; font:inherit;
+}
+.quick-add-form .admin-message { margin:0; }
+.quick-add-form .form-actions { flex-wrap:wrap; }
 .orders-manager {
   margin-top:24px; padding-bottom:18px; border:1px solid #ebe5da;
   border-radius:16px; background:white; overflow:hidden;
@@ -101,8 +118,9 @@ body { background:#f7f4ed; }
 
 @media(max-width:800px) {
   .admin-page { padding:32px 16px 60px; }
-  .admin-head { align-items:flex-start; gap:18px; }
+  .admin-head { align-items:flex-start; flex-direction:column; gap:18px; }
   .admin-head h1 { font-size:34px; }
+  .admin-head-actions { justify-content:flex-start; }
   .admin-layout { grid-template-columns:1fr; }
   .settings-form { grid-template-columns:1fr; }
   .admin-orders { grid-template-columns:1fr; padding:12px; }

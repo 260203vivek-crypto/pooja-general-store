@@ -45,8 +45,47 @@
         <p class="eyebrow">PRODUCT MANAGEMENT</p>
         <h1>Shop ki sabhi cheezein</h1>
       </div>
-      <button class="primary-button" id="addProduct" type="button">+ Product add karein</button>
+      <div class="admin-head-actions">
+        <button class="primary-button" id="quickAddProduct" type="button">+ Naya saman jaldi add karein</button>
+        <button class="secondary-button" id="addProduct" type="button">Advanced product details</button>
+      </div>
     </section>
+
+    <dialog class="quick-add-dialog" id="quickAddDialog" aria-labelledby="quickAddTitle">
+      <form id="quickAddForm" class="quick-add-form">
+        <div class="manager-title">
+          <h2 id="quickAddTitle">Naya saman jaldi add karein</h2>
+          <button class="icon-button" id="closeQuickAdd" type="button" aria-label="Band karein">×</button>
+        </div>
+        <label>Product naam
+          <input id="quickName" required maxlength="200" placeholder="Jaise: Doodh 1 litre">
+        </label>
+        <div class="form-row">
+          <label>Category
+            <select id="quickCategory" required>
+              <option>Grocery</option>
+              <option>Cosmetic</option>
+              <option>Pooja</option>
+              <option>Suhaag</option>
+            </select>
+          </label>
+          <label>Price (₹)
+            <input id="quickPrice" type="number" min="0" step="0.01" required placeholder="50">
+          </label>
+        </div>
+        <label>Pack / quantity
+          <input id="quickUnit" maxlength="100" placeholder="Jaise: 1 litre">
+        </label>
+        <label>Stock quantity (optional)
+          <input id="quickStock" type="number" min="0" step="1" inputmode="numeric" placeholder="Khali = stock track nahi hoga">
+        </label>
+        <p id="quickAddMessage" class="admin-message" role="status" aria-live="polite"></p>
+        <div class="form-actions">
+          <button class="primary-button" id="saveQuickProduct" type="submit">Save aur shop par dikhayein</button>
+          <button class="secondary-button" id="cancelQuickAdd" type="button">Cancel</button>
+        </div>
+      </form>
+    </dialog>
 
     <section class="admin-layout">
       <form class="product-form" id="productForm">

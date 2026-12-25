@@ -490,6 +490,72 @@ document.getElementById("addProduct").addEventListener("click", () => {
   document.getElementById("name").focus();
 });
 
+const quickAddDialog = document.getElementById("quickAddDialog");
+document.getElementById("quickAddProduct").addEventListener("click", () => {
+  document.getElementById("quickAddForm").reset();
+  document.getElementById("quickAddMessage").textContent = "";
+  quickAddDialog.showModal();
+  document.getElementById("quickName").focus();
+});
+
+function closeQuickAdd() {
+  quickAddDialog.close();
+}
+
+document.getElementById("closeQuickAdd").addEventListener("click", closeQuickAdd);
+document.getElementById("cancelQuickAdd").addEventListener("click", closeQuickAdd);
+document.getElementById("quickAddForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const name = document.getElementById("quickName").value.trim();
+  const price = Number(document.getElementById("quickPrice").value);
+  const stockText = document.getElementById("quickStock").value.trim();
+  const stock = stockText === "" ? null : Number(stockText);
+  const message = document.getElementById("quickAddMessage");
+  const saveButton = document.getElementById("saveQuickProduct");
+  message.classList.remove("error");
+
+  if (!name || !Number.isFinite(price) || price < 0) {
+    message.textContent = "Product naam aur sahi price bharein.";
+    message.classList.add("error");
+    return;
+  }
+  if (stock !== null && (!Number.isInteger(stock) || stock < 0)) {
+    message.textContent = "Stock 0 ya usse bada poora number hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+
+  saveButton.disabled = true;
+  message.textContent = "Naya saman save ho raha hai...";
+  try {
+    const savedProduct = await saveProduct({
+      sku: `SKU-${crypto.randomUUID()}`,
+      name,
+      category: document.getElementById("quickCategory").value,
+      price,
+      unit: document.getElementById("quickUnit").value.trim(),
+      stock_quantity: stock,
+      offer_price: null,
+      active: true,
+      emoji: "📦",
+      image_url: null
+    }, adminToken);
+    if (!savedProduct) throw new Error("Product save response nahi mila.");
+
+    document.getElementById("adminSearch").value = "";
+    currentPage = 0;
+    closeQuickAdd();
+    await loadAdminProducts();
+    setMessage("Naya saman add ho gaya. Customer app mein Naye saman pehle filter par turant dikhega.");
+    document.getElementById("adminProducts")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    message.textContent = `Naya saman add nahi hua: ${error.message}`;
+    message.classList.add("error");
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+
 document.getElementById("csvFile").addEventListener("change", async event => {
   const file = event.target.files[0];
   if (!file) return;
