@@ -32,6 +32,13 @@
   </header>
 
   <main>
+    <section class="store-banner" id="storeBanner" aria-label="Dukaan ka khaas offer" hidden>
+      <img id="storeBannerImage" alt="" hidden>
+      <div>
+        <strong id="storeBannerText"></strong>
+        <a id="storeBannerLink" hidden></a>
+      </div>
+    </section>
     <section class="hero">
       <div>
         <p class="eyebrow">AAPKE NAZDEEK</p>
@@ -106,6 +113,11 @@
         <p class="detail-unit" id="detailProductUnit"></p>
         <p class="detail-description" id="detailProductDescription"></p>
         <div class="detail-price" id="detailProductPrice"></div>
+        <section class="product-reviews" aria-labelledby="productReviewsTitle">
+          <h3 id="productReviewsTitle">Customer reviews</h3>
+          <p id="productReviewSummary" role="status">Reviews load ho rahe hain...</p>
+          <div id="productReviewList"></div>
+        </section>
         <button class="primary-button" id="detailAddButton" type="button">Cart mein dalein</button>
       </div>
     </dialog>
@@ -146,6 +158,26 @@
       </form>
       <p id="orderStatusOutput" role="status" aria-live="polite"></p>
       <ul id="orderStatusItems"></ul>
+      <form id="productReviewForm" class="product-review-form" hidden>
+        <h3>Delivered product ka review dein</h3>
+        <label>Product
+          <select id="reviewProduct" required></select>
+        </label>
+        <label>Rating
+          <select id="reviewRating" required>
+            <option value="5">5 stars - Bahut achha</option>
+            <option value="4">4 stars - Achha</option>
+            <option value="3">3 stars - Theek</option>
+            <option value="2">2 stars - Behtar ho sakta hai</option>
+            <option value="1">1 star</option>
+          </select>
+        </label>
+        <label>Aapka review
+          <textarea id="reviewText" required minlength="1" maxlength="1000" rows="3"></textarea>
+        </label>
+        <button type="submit">Review bhejein</button>
+        <p id="reviewSubmitStatus" role="status" aria-live="polite"></p>
+      </form>
     </section>
   </main>
 
@@ -156,7 +188,7 @@
     </div>
     <div class="cart-items" id="cartItems"></div>
     <div class="cart-footer">
-      <div class="total"><span>Total (delivery charge sahit)</span><strong id="cartTotal">₹0</strong></div>
+      <div class="total"><span id="cartTotalLabel">Total (delivery charge sahit)</span><strong id="cartTotal">₹0</strong></div>
       <button class="checkout" id="continueCheckout" type="button">Order confirm karne aage badhein</button>
     </div>
   </aside>
@@ -167,6 +199,12 @@
         <button class="icon-button" id="closeCheckout" type="button" aria-label="Band karein">×</button>
       </div>
       <div class="checkout-summary" id="checkoutSummary"></div>
+      <label class="customer-field">Order lene ka tareeka
+        <select id="fulfillmentMethod">
+          <option value="delivery">Home delivery</option>
+          <option value="pickup">Dukaan se pickup (delivery charge nahi)</option>
+        </select>
+      </label>
       <label class="customer-field">Aapka naam
         <input id="customerName" autocomplete="name" required maxlength="120" placeholder="Naam likhein">
       </label>
@@ -174,13 +212,22 @@
         <input id="customerPhone" type="tel" autocomplete="tel" required maxlength="20"
           pattern="[0-9+() -]{10,20}" placeholder="10 digit mobile number">
       </label>
-      <label class="customer-field">Delivery address
-        <textarea id="customerAddress" autocomplete="street-address" rows="3" required maxlength="500" placeholder="Ghar ka pata aur area"></textarea>
-      </label>
-      <label class="customer-field">Delivery pincode
-        <input id="customerPincode" type="text" inputmode="numeric" autocomplete="postal-code"
-          required maxlength="6" pattern="[1-9][0-9]{5}" placeholder="6 digit pincode">
-      </label>
+      <div id="deliveryFields">
+        <label class="customer-field">Delivery address
+          <textarea id="customerAddress" autocomplete="street-address" rows="3" required maxlength="500" placeholder="Ghar ka pata aur area"></textarea>
+        </label>
+        <label class="customer-field">Delivery pincode
+          <input id="customerPincode" type="text" inputmode="numeric" autocomplete="postal-code"
+            required maxlength="6" pattern="[1-9][0-9]{5}" placeholder="6 digit pincode">
+        </label>
+        <label class="customer-field" id="deliverySlotFields" hidden>Delivery date
+          <input id="deliverySlotDate" type="date">
+        </label>
+        <label class="customer-field" id="deliverySlotWindowField" hidden>Delivery time
+          <select id="deliverySlotWindow"></select>
+        </label>
+        <p id="deliverySlotMessage" class="checkout-status" role="status" aria-live="polite" hidden></p>
+      </div>
       <label class="customer-field">Payment ka tareeka
         <select id="paymentMethod">
           <option value="cash_on_delivery">Delivery par cash (COD)</option>
@@ -194,7 +241,7 @@
         <button class="secondary-button" id="applyCoupon" type="button">Apply</button>
       </div>
       <p id="couponStatus" class="checkout-status" role="status" aria-live="polite"></p>
-      <div class="total"><span>Total (delivery charge sahit)</span><strong id="checkoutTotal">₹0</strong></div>
+      <div class="total"><span id="checkoutTotalLabel">Total (delivery charge sahit)</span><strong id="checkoutTotal">₹0</strong></div>
       <button class="checkout" id="checkoutButton" type="submit">Order confirm karein</button>
       <p id="checkoutStatus" class="checkout-status" role="status" aria-live="polite"></p>
       <p id="paymentHelp" class="checkout-status"></p>

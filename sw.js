@@ -1,4 +1,4 @@
-const CACHE_NAME = "pooja-store-shell-v13";
+const CACHE_NAME = "pooja-store-shell-v14";
 const FIRST_PROMPT_VERSION = 12;
 const APP_SHELL = [
   "./",
@@ -13,6 +13,7 @@ const APP_SHELL = [
   "./products-import-template.csv",
   "./supabase-product-gallery-migration.sql",
   "./supabase-commerce-migration.sql",
+  "./supabase-storefront-upgrades-migration.sql",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",

@@ -14,6 +14,8 @@ let catalogRequest = 0;
 let detailProduct = null;
 let detailImageIndex = 0;
 let appliedCoupon = null;
+let reviewRequest = 0;
+let currentTrackingCode = "";
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
@@ -62,6 +64,7 @@ function discountPercent(product) {
 }
 
 function deliveryFee() {
+  if (document.getElementById("fulfillmentMethod").value === "pickup") return 0;
   if (!storeSettingsLoaded) return null;
   const pincode = document.getElementById("customerPincode").value.trim();
   let zoneFees = {};
@@ -199,7 +202,36 @@ function openProductDetails(product) {
   addButton.textContent = outOfStock ? "Abhi stock mein nahi" : "Cart mein dalein";
   addButton.dataset.id = String(product.id);
   renderProductGallery();
+  loadProductReviews(product.id);
   if (!dialog.open) dialog.showModal();
+}
+
+async function loadProductReviews(productId) {
+  const requestId = ++reviewRequest;
+  const summary = document.getElementById("productReviewSummary");
+  const list = document.getElementById("productReviewList");
+  summary.textContent = "Reviews load ho rahe hain...";
+  list.replaceChildren();
+  try {
+    const result = await fetchStoreProductReviews(productId);
+    if (requestId !== reviewRequest || String(detailProduct?.id) !== String(productId)) return;
+    summary.textContent = result.review_count
+      ? `${result.average_rating} / 5 · ${result.review_count} verified reviews`
+      : "Abhi approved review nahi hai.";
+    list.replaceChildren(...result.reviews.map(review => {
+      const article = document.createElement("article");
+      article.className = "product-review";
+      const heading = document.createElement("strong");
+      heading.textContent = `${review.rating} / 5 · ${review.customer}`;
+      const text = document.createElement("p");
+      text.textContent = review.review;
+      article.append(heading, text);
+      return article;
+    }));
+  } catch (error) {
+    if (requestId !== reviewRequest) return;
+    summary.textContent = `Reviews load nahi hue: ${error.message}`;
+  }
 }
 
 function cartItems() {
@@ -213,12 +245,15 @@ function renderCart() {
   const items = cartItems();
   const count = items.reduce((sum, item) => sum + item.qty, 0);
   const subtotal = items.reduce((sum, item) => sum + productPrice(item.product) * item.qty, 0);
+  const pickup = document.getElementById("fulfillmentMethod").value === "pickup";
   const fee = deliveryFee();
   const discount = appliedCoupon ? Number(appliedCoupon.discount) : 0;
   const total = fee === null && items.length ? null : subtotal - discount + (fee || 0);
   document.getElementById("cartCount").textContent = count;
   document.getElementById("cartTotal").textContent = total === null ? "Dukaan se confirm" : formatPrice(total);
   document.getElementById("checkoutTotal").textContent = total === null ? "Dukaan se confirm" : formatPrice(total);
+  document.getElementById("cartTotalLabel").textContent = pickup ? "Total (store pickup)" : "Total (delivery charge sahit)";
+  document.getElementById("checkoutTotalLabel").textContent = pickup ? "Total (store pickup)" : "Total (delivery charge sahit)";
   document.getElementById("cartItems").innerHTML = items.length ? items.map(item => `
     <div class="cart-row">
       ${productImages(item.product).length
@@ -347,9 +382,23 @@ function showStoreSettings(settings) {
   document.getElementById("storeDetails").hidden = !hasDetails;
   if (settings.store_address) {
     document.getElementById("storeAddress").textContent = settings.store_address;
-    document.getElementById("directionsLink").href =
-      `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${settings.store_address}, Pooja General Store`)}`;
   }
+  const directionsLink = document.getElementById("directionsLink");
+  directionsLink.href = safeExternalUrl(settings.store_map_url) ||
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${settings.store_address || "Pooja General Store"}, Pooja General Store`)}`;
+  const bannerText = document.getElementById("storeBannerText");
+  const bannerImage = document.getElementById("storeBannerImage");
+  const bannerLink = document.getElementById("storeBannerLink");
+  bannerText.textContent = settings.store_banner_text || "";
+  bannerImage.src = settings.store_banner_image_url || "";
+  bannerImage.hidden = !settings.store_banner_image_url;
+  bannerLink.href = safeExternalUrl(settings.store_banner_link_url) || "#products";
+  bannerLink.textContent = settings.store_banner_link_url ? "Offer dekhein →" : "";
+  bannerLink.hidden = !settings.store_banner_link_url;
+  document.getElementById("storeBanner").hidden =
+    !settings.store_banner_text && !settings.store_banner_image_url;
+  updateDeliverySlotOptions(settings);
+  updateFulfillmentFields();
   const phoneLink = document.getElementById("storePhoneLink");
   const phone = (settings.store_phone || "919893822480").replace(/[^\d+]/g, "");
   phoneLink.hidden = !phone;
@@ -367,12 +416,80 @@ function showStoreSettings(settings) {
   updatePaymentHelp();
 }
 
+function safeExternalUrl(value) {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function updateDeliverySlotOptions(settings) {
+  const dateField = document.getElementById("deliverySlotFields");
+  const windowField = document.getElementById("deliverySlotWindowField");
+  const slotSelect = document.getElementById("deliverySlotWindow");
+  let slots = [];
+  try {
+    slots = JSON.parse(settings.delivery_slots || "[]");
+    if (!Array.isArray(slots) || slots.some(slot => typeof slot !== "string" || !slot.trim())) {
+      throw new Error("Delivery slots ki setting sahi format mein nahi hai.");
+    }
+    document.getElementById("deliverySlotMessage").hidden = true;
+  } catch (error) {
+    console.error("Delivery slot settings are invalid:", error);
+    document.getElementById("deliverySlotMessage").textContent = error.message;
+    document.getElementById("deliverySlotMessage").hidden = false;
+    slots = [];
+  }
+  slotSelect.replaceChildren(...slots.map(slot => {
+    const option = document.createElement("option");
+    option.value = slot;
+    option.textContent = slot;
+    return option;
+  }));
+  if (!slots.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "Abhi koi slot set nahi";
+    slotSelect.append(option);
+  }
+  dateField.hidden = !slots.length;
+  windowField.hidden = !slots.length;
+  const slotDate = document.getElementById("deliverySlotDate");
+  const today = new Date();
+  const localDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  slotDate.min = localDate(today);
+  today.setDate(today.getDate() + 7);
+  slotDate.max = localDate(today);
+  slotDate.required = slots.length > 0;
+  slotSelect.required = slots.length > 0;
+}
+
+function updateFulfillmentFields() {
+  const pickup = document.getElementById("fulfillmentMethod").value === "pickup";
+  const fields = document.getElementById("deliveryFields");
+  fields.hidden = pickup;
+  for (const id of ["customerAddress", "customerPincode"]) {
+    const input = document.getElementById(id);
+    input.disabled = pickup;
+    input.required = !pickup;
+  }
+  const slotsRequired = !pickup && !document.getElementById("deliverySlotFields").hidden;
+  document.getElementById("deliverySlotDate").required = slotsRequired;
+  document.getElementById("deliverySlotWindow").required = slotsRequired;
+  renderCart();
+  updatePaymentHelp();
+}
+
 function updatePaymentHelp() {
   const hasUpi = Boolean(storeSettings.upi_id);
+  const pickup = document.getElementById("fulfillmentMethod").value === "pickup";
   document.getElementById("paymentHelp").textContent =
     document.getElementById("paymentMethod").value === "upi" && hasUpi
       ? "UPI payment order ke baad khulega; payment dukaan dwara manually verify hoga."
-      : "Payment delivery par cash hoga.";
+      : pickup ? "Payment dukaan par pickup ke samay cash hoga." : "Payment delivery par cash hoga.";
 }
 
 async function loadStoreSettings() {
@@ -502,10 +619,23 @@ function createOrderMessage(order) {
   const phone = document.getElementById("customerPhone").value.trim();
   const address = document.getElementById("customerAddress").value.trim();
   const pincode = document.getElementById("customerPincode").value.trim();
-  const deliveryLine = order.delivery_fee ? `\nDelivery charge: ${formatPrice(order.delivery_fee)}` : "";
+  const fulfillment = order.fulfillment_method === "pickup"
+    ? "Store pickup"
+    : "Home delivery";
+  const slotLine = order.delivery_slot_date
+    ? `\nDelivery slot: ${order.delivery_slot_date} · ${order.delivery_slot}`
+    : "";
+  const deliveryLine = order.fulfillment_method === "pickup"
+    ? "\nDelivery charge: nahi"
+    : order.delivery_fee ? `\nDelivery charge: ${formatPrice(order.delivery_fee)}` : "";
   const discountLine = order.discount > 0 ? `\nCoupon ${order.coupon_code}: −${formatPrice(order.discount)}` : "";
-  const payment = document.getElementById("paymentMethod").value === "upi" ? "UPI (payment pending)" : "Cash on delivery";
-  return `Namaste Pooja General Store, mujhe ye order karna hai:\n\nOrder reference: ${order.tracking_code}\nCustomer: ${name}\nMobile: ${phone}\nDelivery address: ${address}\nPincode: ${pincode}\nPayment: ${payment}\n\n${lines.join("\n")}${discountLine}${deliveryLine}\n\nTotal: ${formatPrice(order.total)}`;
+  const payment = document.getElementById("paymentMethod").value === "upi"
+    ? "UPI (payment pending)"
+    : order.fulfillment_method === "pickup" ? "Cash at pickup" : "Cash on delivery";
+  const addressLine = order.fulfillment_method === "pickup"
+    ? "Order lena: Dukaan se pickup"
+    : `Delivery address: ${address}\nPincode: ${pincode}`;
+  return `Namaste Pooja General Store, mujhe ye order karna hai:\n\nOrder reference: ${order.tracking_code}\nCustomer: ${name}\nMobile: ${phone}\n${addressLine}\nFulfillment: ${fulfillment}${slotLine}\nPayment: ${payment}\n\n${lines.join("\n")}${discountLine}${deliveryLine}\n\nTotal: ${formatPrice(order.total)}`;
 }
 
 const orderStatusLabels = {
@@ -519,19 +649,38 @@ const orderStatusLabels = {
 
 function showOrderStatus(order) {
   const output = document.getElementById("orderStatusOutput");
+  currentTrackingCode = order.tracking_code;
+  const fulfillment = order.fulfillment_method === "pickup"
+    ? " · Dukaan se pickup"
+    : order.delivery_slot_date
+      ? ` · Delivery ${order.delivery_slot_date}, ${order.delivery_slot}`
+      : "";
   output.textContent =
-    `Order ${order.tracking_code} · ${orderStatusLabels[order.status] || order.status} · Total ${formatPrice(order.total)}`;
+    `Order ${order.tracking_code} · ${orderStatusLabels[order.status] || order.status} · Total ${formatPrice(order.total)}${fulfillment}`;
   const items = document.getElementById("orderStatusItems");
   items.replaceChildren(...(order.items || []).map(item => {
     const line = document.createElement("li");
     line.textContent = `${item.name} × ${item.quantity}${item.unit ? ` ${item.unit}` : ""} — ${formatPrice(item.line_total)}`;
     return line;
   }));
+  const reviewForm = document.getElementById("productReviewForm");
+  const reviewableItems = (order.items || []).filter(item => item.product_id);
+  reviewForm.hidden = order.status !== "delivered" || !reviewableItems.length;
+  document.getElementById("reviewProduct").replaceChildren(...reviewableItems.map(item => {
+    const option = document.createElement("option");
+    option.value = item.product_id;
+    option.textContent = item.name;
+    return option;
+  }));
+  document.getElementById("reviewSubmitStatus").textContent = "";
 }
 
 async function checkStoreOrderStatus(trackingCode) {
   const output = document.getElementById("orderStatusOutput");
   const items = document.getElementById("orderStatusItems");
+  const reviewForm = document.getElementById("productReviewForm");
+  currentTrackingCode = "";
+  reviewForm.hidden = true;
   output.textContent = "Order status dekha ja raha hai...";
   items.replaceChildren();
   try {
@@ -552,11 +701,15 @@ async function openWhatsApp() {
     alert("Pehle cart mein product add karein.");
     return;
   }
+  const fulfillmentMethod = document.getElementById("fulfillmentMethod").value;
   if (!document.getElementById("customerName").value.trim() ||
       !document.getElementById("customerPhone").value.trim() ||
-      !document.getElementById("customerAddress").value.trim() ||
-      !document.getElementById("customerPincode").value.trim()) {
-    alert("Order bhejne ke liye naam, mobile number, address aur pincode bharein.");
+      (fulfillmentMethod === "delivery" &&
+        (!document.getElementById("customerAddress").value.trim() ||
+         !document.getElementById("customerPincode").value.trim()))) {
+    alert(fulfillmentMethod === "pickup"
+      ? "Pickup order ke liye naam aur mobile number bharein."
+      : "Order bhejne ke liye naam, mobile number, address aur pincode bharein.");
     return;
   }
   const subtotal = cartItems().reduce((sum, item) => sum + productPrice(item.product) * item.qty, 0);
@@ -565,8 +718,16 @@ async function openWhatsApp() {
     return;
   }
   const shippingFee = deliveryFee();
-  if (shippingFee === null) {
+  if (fulfillmentMethod === "delivery" && shippingFee === null) {
     alert("Is pincode par delivery charge/availability confirm nahi ho paayi. Pincode check karein ya dukaan se sampark karein.");
+    return;
+  }
+  const deliverySlotDate = document.getElementById("deliverySlotDate").value;
+  const deliverySlot = document.getElementById("deliverySlotWindow").value;
+  if (fulfillmentMethod === "delivery" && !document.getElementById("deliverySlotFields").hidden &&
+      (!deliverySlotDate || !deliverySlot)) {
+    document.getElementById("deliverySlotMessage").textContent = "Delivery date aur time slot chunein.";
+    document.getElementById("deliverySlotMessage").hidden = false;
     return;
   }
   const enteredCoupon = document.getElementById("couponCode").value.trim().toUpperCase();
@@ -587,10 +748,17 @@ async function openWhatsApp() {
     const order = await createStoreOrder({
       customerName: document.getElementById("customerName").value.trim(),
       customerPhone: document.getElementById("customerPhone").value.trim(),
-      customerAddress: document.getElementById("customerAddress").value.trim(),
-      customerPincode: document.getElementById("customerPincode").value.trim(),
+      customerAddress: fulfillmentMethod === "pickup"
+        ? "Store pickup"
+        : document.getElementById("customerAddress").value.trim(),
+      customerPincode: fulfillmentMethod === "pickup"
+        ? ""
+        : document.getElementById("customerPincode").value.trim(),
       paymentMethod: document.getElementById("paymentMethod").value,
       couponCode: appliedCoupon?.code || "",
+      fulfillmentMethod,
+      deliverySlotDate: fulfillmentMethod === "delivery" ? deliverySlotDate : "",
+      deliverySlot: fulfillmentMethod === "delivery" ? deliverySlot : "",
       items: cartItems().map(item => ({ id: item.product.id, quantity: item.qty }))
     });
     const code = order.tracking_code;
@@ -621,7 +789,10 @@ async function openWhatsApp() {
     } else {
       upiLink.hidden = true;
       upiQr.hidden = true;
-      document.getElementById("paymentHelp").textContent = "Payment: delivery par cash.";
+      document.getElementById("paymentHelp").textContent =
+        order.fulfillment_method === "pickup"
+          ? "Payment: pickup ke samay cash."
+          : "Payment: delivery par cash.";
     }
     cart = {};
     clearAppliedCoupon();
@@ -694,12 +865,38 @@ document.getElementById("couponCode").addEventListener("input", () => {
 });
 document.getElementById("customerPincode").addEventListener("input", renderCart);
 document.getElementById("paymentMethod").addEventListener("change", updatePaymentHelp);
+document.getElementById("fulfillmentMethod").addEventListener("change", updateFulfillmentFields);
+document.getElementById("productReviewForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.getElementById("reviewSubmitStatus");
+  const button = form.querySelector("button[type='submit']");
+  if (!currentTrackingCode || !form.reportValidity()) return;
+  button.disabled = true;
+  status.textContent = "Review bheja ja raha hai...";
+  try {
+    await submitStoreProductReview(
+      currentTrackingCode,
+      document.getElementById("reviewProduct").value,
+      Number(document.getElementById("reviewRating").value),
+      document.getElementById("reviewText").value.trim()
+    );
+    status.textContent = "Review submit ho gaya; Admin approval ke baad shop par dikhega.";
+    document.getElementById("reviewText").value = "";
+  } catch (error) {
+    status.textContent = `Review submit nahi hua: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.getElementById("orderTrackingForm").addEventListener("submit", event => {
   event.preventDefault();
   const code = document.getElementById("trackingCode").value.trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code)) {
     document.getElementById("orderStatusOutput").textContent = "WhatsApp message mein diya gaya 36-character order reference daalein.";
     document.getElementById("orderStatusItems").replaceChildren();
+    document.getElementById("productReviewForm").hidden = true;
+    currentTrackingCode = "";
     return;
   }
   checkStoreOrderStatus(code);

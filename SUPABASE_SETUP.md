@@ -10,10 +10,11 @@ secret key to this website.
 2. For an existing shop, run `supabase-product-gallery-migration.sql` when
    product gallery fields are missing, then run
    `supabase-commerce-migration.sql` for phone/pincode checkout, payment
-   tracking, coupons, delivery rules, and sales/stock reports. For a new
-   database, run `supabase-setup.sql` and then
-   `supabase-commerce-migration.sql`; the setup script also contains 100 demo
-   catalog rows.
+   tracking, coupons, delivery rules, and sales/stock reports. Then run
+   `supabase-storefront-upgrades-migration.sql` for verified reviews, pickup,
+   delivery slots, and expanded sales analytics. For a new database, run
+   `supabase-setup.sql`, then both migrations; the setup script also contains
+   100 demo catalog rows.
 3. In **Authentication → Users**, add the shop owner's email and a new password.
 4. In SQL Editor, run the following after replacing the email with that user's
    email address:
@@ -71,9 +72,20 @@ to check status.
   fixed discounts, minimum cart amounts, optional discount caps, usage limits,
   start times, and expiry times. The database validates the coupon again when
   an order is saved.
+- Customers can review only items from delivered orders by entering their
+  private order reference. Reviews stay private until an admin approves them.
+- Add one offer banner, an exact Google Maps share link, and optional delivery
+  windows in store settings. Delivery slots are offered for the next seven
+  days; store pickup has no delivery charge.
 - The admin report counts delivered orders as sales and shows products at or
   below the configured stock threshold. The CSV export includes customer
   contact/address details; keep downloaded files private.
+- The admin can download a private JSON backup of products, orders, coupons,
+  settings, and reviews. It contains customer contact and address data; store
+  it securely. This is a manual download, not an automated Supabase backup.
+- Loyalty points and referral rewards remain disabled until verified customer
+  phone sign-in is configured. Do not enable rewards based only on an unverified
+  phone number.
 
 The public shop reads the same database, so active product changes are shared
 with customers within about 30 seconds. Customer pages fetch 24 products at a
@@ -85,7 +97,8 @@ data. Product category filters are populated from active products. For an
 existing shop, run `supabase-product-gallery-migration.sql` when the gallery
 schema is missing and `supabase-commerce-migration.sql` for the new
 checkout/report features; avoid rerunning the full setup script on a live
-catalog.
+catalog. Run `supabase-storefront-upgrades-migration.sql` after the commerce
+migration before using reviews, pickup, or delivery slots.
 
 Installed apps check for new versions when opened or brought back into view.
 An update notice appears and reloads the app only after the customer taps it.

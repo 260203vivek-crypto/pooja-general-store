@@ -166,12 +166,13 @@ async function checkProductGallerySchema(token) {
 
 async function checkStoreCommerceSchema(token) {
   const orderParams = new URLSearchParams({
-    select: "customer_phone,customer_pincode,payment_method,payment_status,coupon_code,discount",
+    select: "customer_phone,customer_pincode,payment_method,payment_status,coupon_code,discount,fulfillment_method,delivery_slot_date,delivery_slot",
     limit: "0"
   });
   await supabaseRequest(`/rest/v1/store_orders?${orderParams}`, { token });
   const couponParams = new URLSearchParams({ select: "id", limit: "0" });
   await supabaseRequest(`/rest/v1/store_coupons?${couponParams}`, { token });
+  await fetchStoreAdminReviews("pending", token);
 }
 
 async function createStoreOrder({
@@ -181,9 +182,12 @@ async function createStoreOrder({
   customerPincode,
   paymentMethod,
   couponCode,
+  fulfillmentMethod,
+  deliverySlotDate,
+  deliverySlot,
   items
 }) {
-  const { data } = await supabaseRequest("/rest/v1/rpc/create_store_order_v2", {
+  const { data } = await supabaseRequest("/rest/v1/rpc/create_store_order_v3", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -193,7 +197,10 @@ async function createStoreOrder({
       p_customer_pincode: customerPincode,
       p_payment_method: paymentMethod,
       p_items: items,
-      p_coupon_code: couponCode || null
+      p_coupon_code: couponCode || null,
+      p_fulfillment_method: fulfillmentMethod || "delivery",
+      p_delivery_slot_date: deliverySlotDate || null,
+      p_delivery_slot: deliverySlot || null
     })
   });
   if (!data?.tracking_code || !Array.isArray(data.items)) {
@@ -249,6 +256,15 @@ async function fetchAdminOrders({ page = 0, pageSize = 20, token } = {}) {
   return { orders: data, total: Number.isFinite(total) ? total : data.length };
 }
 
+async function fetchAllAdminOrders(token) {
+  const allOrders = [];
+  for (let page = 0; ; page += 1) {
+    const result = await fetchAdminOrders({ token, page, pageSize: 1000 });
+    allOrders.push(...result.orders);
+    if (allOrders.length >= result.total || result.orders.length < 1000) return allOrders;
+  }
+}
+
 async function exportStoreOrders(fromDate, toDate, token) {
   const start = `${fromDate}T00:00:00+05:30`;
   const end = new Date(`${toDate}T00:00:00+05:30`);
@@ -300,7 +316,7 @@ async function deleteStoreCoupon(id, token) {
 }
 
 async function fetchStoreAdminDashboard(fromDate, toDate, token) {
-  const { data } = await supabaseRequest("/rest/v1/rpc/get_store_admin_dashboard", {
+  const { data } = await supabaseRequest("/rest/v1/rpc/get_store_admin_dashboard_v2", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ p_from_date: fromDate, p_to_date: toDate }),
@@ -309,6 +325,53 @@ async function fetchStoreAdminDashboard(fromDate, toDate, token) {
   if (!data || typeof data !== "object") {
     throw new Error("Dashboard report ka sahi response nahi mila.");
   }
+  return data;
+}
+
+async function fetchStoreProductReviews(productId) {
+  const { data } = await supabaseRequest("/rest/v1/rpc/get_store_product_reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_product_id: productId })
+  });
+  if (!data || !Array.isArray(data.reviews)) {
+    throw new Error("Product reviews ka sahi response nahi mila.");
+  }
+  return data;
+}
+
+async function submitStoreProductReview(trackingCode, productId, rating, review) {
+  const { data } = await supabaseRequest("/rest/v1/rpc/submit_store_product_review", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      p_tracking_code: trackingCode,
+      p_product_id: productId,
+      p_rating: rating,
+      p_review: review
+    })
+  });
+  return data;
+}
+
+async function fetchStoreAdminReviews(status, token) {
+  const { data } = await supabaseRequest("/rest/v1/rpc/get_store_admin_reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_status: status }),
+    token
+  });
+  if (!Array.isArray(data)) throw new Error("Admin reviews ka sahi response nahi mila.");
+  return data;
+}
+
+async function updateStoreProductReview(reviewId, status, token) {
+  const { data } = await supabaseRequest("/rest/v1/rpc/update_store_product_review", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ p_review_id: reviewId, p_status: status }),
+    token
+  });
   return data;
 }
 
@@ -398,6 +461,27 @@ async function uploadStorePaymentQr(file, token) {
     throw new Error("UPI QR ke liye JPEG, PNG, ya WebP image chunein.");
   }
   const path = "store/upi-qr";
+  await supabaseRequest(`/storage/v1/object/product-images/${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": file.type,
+      "x-upsert": "true"
+    },
+    body: file,
+    token
+  });
+  return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`;
+}
+
+async function uploadStoreBannerImage(file, token) {
+  if (file.size > 5 * 1024 * 1024 ||
+      !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error("Banner image JPEG, PNG, ya WebP mein aur 5 MB se chhoti honi chahiye.");
+  }
+  const uploadId = globalThis.crypto?.randomUUID
+    ? globalThis.crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const path = `store/offer-banner-${uploadId}`;
   await supabaseRequest(`/storage/v1/object/product-images/${path}`, {
     method: "POST",
     headers: {
