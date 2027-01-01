@@ -97,6 +97,36 @@ async function fetchCustomerProducts({ search = "", category = "All", minPrice =
   return { products: data, total: Number.isFinite(total) ? total : data.length };
 }
 
+async function fetchProductCategories() {
+  try {
+    const { data } = await supabaseRequest("/rest/v1/rpc/get_store_product_categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}"
+    });
+    if (!Array.isArray(data) || data.some(category => typeof category !== "string")) {
+      throw new Error("Supabase ne product categories ka sahi response nahi diya.");
+    }
+    return data;
+  } catch (error) {
+    if (!error.message.includes("Could not find the function public.get_store_product_categories")) {
+      throw error;
+    }
+    console.warn("Category lookup migration missing; loading categories from active products instead.");
+    const params = new URLSearchParams({
+      select: "category",
+      active: "eq.true",
+      order: "category.asc",
+      limit: "1000"
+    });
+    const { data } = await supabaseRequest(`/rest/v1/products?${params}`);
+    if (!Array.isArray(data) || data.some(product => typeof product.category !== "string")) {
+      throw new Error("Supabase ne product categories ka sahi response nahi diya.");
+    }
+    return [...new Set(data.map(product => product.category).filter(category => category.trim()))];
+  }
+}
+
 async function fetchAdminProducts({ search = "", page = 0, pageSize = 100, token } = {}) {
   const params = new URLSearchParams({
     select: "*",
@@ -122,6 +152,14 @@ async function fetchAdminProducts({ search = "", page = 0, pageSize = 100, token
   }
   const total = Number((headers.get("content-range") || "").split("/").pop());
   return { products: data, total: Number.isFinite(total) ? total : data.length };
+}
+
+async function checkProductGallerySchema(token) {
+  const params = new URLSearchParams({
+    select: "id,image_urls,description",
+    limit: "0"
+  });
+  await supabaseRequest(`/rest/v1/products?${params}`, { token });
 }
 
 async function createStoreOrder({ customerName, customerAddress, items }) {
@@ -230,7 +268,7 @@ async function deleteProduct(id, token) {
 async function uploadProductImage(file, sku, token) {
   const extension = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "jpg";
   const safeExtension = /^[a-z0-9]{1,8}$/.test(extension) ? extension : "jpg";
-  const path = `${encodeURIComponent(sku)}/${Date.now()}.${safeExtension}`;
+  const path = `${encodeURIComponent(sku)}/${crypto.randomUUID()}.${safeExtension}`;
   await supabaseRequest(`/storage/v1/object/product-images/${path}`, {
     method: "POST",
     headers: {
@@ -243,7 +281,7 @@ async function uploadProductImage(file, sku, token) {
   return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`;
 }
 
-async function importProducts(records, token) {
+async function importProducts(records, token, onProgress = () => {}) {
   for (let offset = 0; offset < records.length; offset += 100) {
     const batch = records.slice(offset, offset + 100);
     const params = new URLSearchParams({ on_conflict: "sku" });
@@ -256,5 +294,7 @@ async function importProducts(records, token) {
       body: JSON.stringify(batch),
       token
     });
+    const imported = offset + batch.length;
+    if (imported % 1000 === 0 || imported === records.length) onProgress(imported, records.length);
   }
 }

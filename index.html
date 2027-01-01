@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#a33569">
+  <meta name="theme-color" content="#245bb5">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Pooja Store">
@@ -55,7 +55,7 @@
       <div class="shop-heading">
         <div>
           <p class="eyebrow">HAMARI DUKAN</p>
-          <h2>Popular products</h2>
+          <h2>Hamare products</h2>
         </div>
         <div class="catalog-controls">
           <label class="search">
@@ -75,13 +75,7 @@
         </div>
       </div>
 
-      <div class="filters" id="filters" aria-label="Product categories">
-        <button class="active" data-category="All" type="button">Sabhi</button>
-        <button data-category="Grocery" type="button">Kirana</button>
-        <button data-category="Cosmetic" type="button">Cosmetic</button>
-        <button data-category="Pooja" type="button">Pooja</button>
-        <button data-category="Suhaag" type="button">Suhaag</button>
-      </div>
+      <div class="filters" id="filters" aria-label="Product categories"></div>
 
       <div class="product-grid" id="productGrid">
         <p class="catalog-status">Products load ho rahe hain...</p>
@@ -92,6 +86,29 @@
         <button type="button" id="nextPage">Agla</button>
       </div>
     </section>
+
+    <dialog class="product-dialog" id="productDialog" aria-labelledby="detailProductName">
+      <div class="product-dialog-header">
+        <span class="eyebrow">PRODUCT DETAILS</span>
+        <button class="icon-button" id="closeProductDialog" type="button" aria-label="Band karein">×</button>
+      </div>
+      <div class="product-gallery">
+        <button class="gallery-arrow gallery-previous" id="previousProductImage" type="button" aria-label="Pichhli photo">‹</button>
+        <img id="detailProductImage" alt="">
+        <span id="detailProductPlaceholder" hidden>📦</span>
+        <button class="gallery-arrow gallery-next" id="nextProductImage" type="button" aria-label="Agli photo">›</button>
+        <span class="gallery-count" id="productImageCount"></span>
+      </div>
+      <div class="product-thumbnails" id="productThumbnails" aria-label="Product ki photos"></div>
+      <div class="product-detail-info">
+        <span class="product-category-detail" id="detailProductCategory"></span>
+        <h2 id="detailProductName"></h2>
+        <p class="detail-unit" id="detailProductUnit"></p>
+        <p class="detail-description" id="detailProductDescription"></p>
+        <div class="detail-price" id="detailProductPrice"></div>
+        <button class="primary-button" id="detailAddButton" type="button">Cart mein dalein</button>
+      </div>
+    </dialog>
 
     <section class="contact">
       <div>
@@ -136,20 +153,31 @@
     </div>
     <div class="cart-items" id="cartItems"></div>
     <div class="cart-footer">
+      <div class="total"><span>Total (delivery charge sahit)</span><strong id="cartTotal">₹0</strong></div>
+      <button class="checkout" id="continueCheckout" type="button">Order confirm karne aage badhein</button>
+    </div>
+  </aside>
+  <dialog class="checkout-dialog" id="checkoutDialog" aria-labelledby="checkoutTitle">
+    <form class="checkout-form" id="checkoutForm">
+      <div class="product-dialog-header">
+        <div><span class="eyebrow">ORDER CONFIRMATION</span><h2 id="checkoutTitle">Delivery details</h2></div>
+        <button class="icon-button" id="closeCheckout" type="button" aria-label="Band karein">×</button>
+      </div>
+      <div class="checkout-summary" id="checkoutSummary"></div>
       <label class="customer-field">Aapka naam
-        <input id="customerName" autocomplete="name" placeholder="Naam likhein">
+        <input id="customerName" autocomplete="name" required maxlength="120" placeholder="Naam likhein">
       </label>
       <label class="customer-field">Delivery address
-        <textarea id="customerAddress" autocomplete="street-address" rows="2" placeholder="Ghar ka pata aur area"></textarea>
+        <textarea id="customerAddress" autocomplete="street-address" rows="3" required maxlength="500" placeholder="Ghar ka pata aur area"></textarea>
       </label>
-      <div class="total"><span>Total</span><strong id="cartTotal">₹0</strong></div>
-      <button class="checkout" id="checkoutButton" type="button">WhatsApp par order bhejein</button>
+      <div class="total"><span>Total (delivery charge sahit)</span><strong id="checkoutTotal">₹0</strong></div>
+      <button class="checkout" id="checkoutButton" type="submit">Order confirm karein</button>
       <p id="checkoutStatus" class="checkout-status" role="status" aria-live="polite"></p>
       <a id="checkoutWhatsAppFallback" class="checkout-whatsapp-fallback" target="_blank" rel="noopener" hidden>
         WhatsApp par order bhejein
       </a>
-    </div>
-  </aside>
+    </form>
+  </dialog>
   <div class="overlay" id="overlay"></div>
 
   <script src="supabase.js"></script>

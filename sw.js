@@ -1,4 +1,5 @@
-const CACHE_NAME = "pooja-store-shell-v8";
+const CACHE_NAME = "pooja-store-shell-v11";
+const FIRST_PROMPT_VERSION = 11;
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -9,6 +10,8 @@ const APP_SHELL = [
   "./admin.js",
   "./supabase.js",
   "./pwa.js",
+  "./products-import-template.csv",
+  "./supabase-product-gallery-migration.sql",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -20,8 +23,23 @@ self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+      .then(async () => {
+        const keys = await caches.keys();
+        const hasLegacyCache = keys.some(key => {
+          const match = key.match(/^pooja-store-shell-v(\d+)$/);
+          return match && Number(match[1]) < FIRST_PROMPT_VERSION;
+        });
+        if (hasLegacyCache) {
+          await self.skipWaiting();
+        }
+      })
   );
+});
+
+self.addEventListener("message", event => {
+  if (event.data?.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", event => {

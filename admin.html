@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#245bb5">
   <meta name="theme-color" content="#a33569">
   <title>Shop Admin - Pooja General Store</title>
   <link rel="manifest" href="./manifest.webmanifest">
@@ -40,6 +41,13 @@
   </header>
 
   <main class="admin-page">
+    <datalist id="categorySuggestions">
+      <option value="Grocery"></option>
+      <option value="Cosmetic"></option>
+      <option value="Pooja"></option>
+      <option value="Suhaag"></option>
+      <option value="Medical"></option>
+    </datalist>
     <section class="admin-head">
       <div>
         <p class="eyebrow">PRODUCT MANAGEMENT</p>
@@ -50,6 +58,14 @@
         <button class="secondary-button" id="addProduct" type="button">Advanced product details</button>
       </div>
     </section>
+    <aside id="galleryMigrationWarning" class="admin-migration-warning" role="alert" hidden>
+      <strong>Database update zaroori hai</strong>
+      <span class="migration-warning-message"></span>
+      <div>
+        <a href="./supabase-product-gallery-migration.sql" download>Migration SQL download karein</a>
+        <a href="https://supabase.com/dashboard/project/lkkrmrtsezlygngvcljy/sql/new" target="_blank" rel="noopener">Supabase SQL Editor kholein</a>
+      </div>
+    </aside>
 
     <dialog class="quick-add-dialog" id="quickAddDialog" aria-labelledby="quickAddTitle">
       <form id="quickAddForm" class="quick-add-form">
@@ -62,12 +78,7 @@
         </label>
         <div class="form-row">
           <label>Category
-            <select id="quickCategory" required>
-              <option>Grocery</option>
-              <option>Cosmetic</option>
-              <option>Pooja</option>
-              <option>Suhaag</option>
-            </select>
+              <input id="quickCategory" list="categorySuggestions" required maxlength="80" value="Grocery">
           </label>
           <label>Price (₹)
             <input id="quickPrice" type="number" min="0" step="0.01" required placeholder="50">
@@ -96,12 +107,7 @@
         </label>
         <div class="form-row">
           <label>Category
-            <select id="category" required>
-              <option>Grocery</option>
-              <option>Cosmetic</option>
-              <option>Pooja</option>
-              <option>Suhaag</option>
-            </select>
+            <input id="category" list="categorySuggestions" required maxlength="80" placeholder="Jaise: Grocery, Medical">
           </label>
           <label>Price (₹)
             <input id="price" type="number" min="0" required placeholder="120">
@@ -109,6 +115,9 @@
         </div>
         <label>Pack / quantity
           <input id="unit" placeholder="Jaise: 1 kg, 500 ml">
+        </label>
+        <label>Product ki jaankari
+          <textarea id="description" rows="3" maxlength="1000" placeholder="Product ke baare mein customer ko batayein"></textarea>
         </label>
         <div class="form-row">
           <label>Stock quantity
@@ -118,6 +127,7 @@
             <input id="offerPrice" type="number" min="0" inputmode="decimal" placeholder="Optional">
           </label>
         </div>
+        <small id="offerDiscountPreview" class="discount-preview">Discount percentage yahan dikhega.</small>
         <label class="checkbox-field">
           <input id="active" type="checkbox" checked>
           Customer shop par dikhayein
@@ -126,10 +136,10 @@
           <input id="emoji" maxlength="4" placeholder="🧴">
         </label>
         <label>Product photo
-          <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+          <input id="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+          <small>Ek product ke liye adhiktam 3 photos; har photo 10 MB tak.</small>
         </label>
-        <input id="imageUrl" type="hidden">
-        <img id="imagePreview" class="image-preview" alt="Product preview">
+        <div id="imagePreview" class="image-previews" aria-label="Product photos preview"></div>
         <div class="form-actions">
           <button class="primary-button" type="submit" id="saveProduct">Save product</button>
           <button class="secondary-button" type="button" id="cancelEdit">Cancel</button>
@@ -146,7 +156,8 @@
         </label>
         <label class="csv-import">CSV se bulk products import karein
           <input id="csvFile" type="file" accept=".csv,text/csv">
-          <small>Columns: Product ID, Name, Category, Price, Unit, Image URL, Available, Stock, Offer Price</small>
+          <small>Columns: Product ID, Name, Category, Price, Unit, Description, Image URL, Image URLs (pipe-separated), Available, Stock, Offer Price</small>
+          <a href="./products-import-template.csv" download>Khali product CSV template download karein</a>
         </label>
         <p class="admin-message" id="adminMessage" role="status"></p>
         <div id="adminProducts" class="admin-products"></div>

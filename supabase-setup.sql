@@ -10,16 +10,51 @@ create table if not exists public.products (
   unit text not null default '',
   emoji text not null default '📦',
   image_url text,
+  image_urls jsonb not null default '[]'::jsonb,
+  description text not null default '',
   active boolean not null default true,
   created_at timestamptz not null default now()
 );
 
 alter table public.products add column if not exists stock_quantity integer;
 alter table public.products add column if not exists offer_price numeric(12, 2);
+alter table public.products add column if not exists image_urls jsonb not null default '[]'::jsonb;
+alter table public.products add column if not exists description text not null default '';
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'products_image_urls_max_three'
+      and conrelid = 'public.products'::regclass
+  ) then
+    alter table public.products
+      add constraint products_image_urls_max_three check (
+        case
+          when jsonb_typeof(image_urls) = 'array' then jsonb_array_length(image_urls) <= 3
+          else false
+        end
+      );
+  end if;
+end;
+$$;
 
 create index if not exists products_name_id_idx on public.products (name, id);
 create index if not exists products_active_name_id_idx on public.products (name, id) where active = true;
 create index if not exists products_active_price_name_id_idx on public.products (price, name, id) where active = true;
+
+create or replace function public.get_store_product_categories()
+returns setof text
+language sql
+stable
+set search_path = public
+as $$
+  select distinct category
+  from public.products
+  where active and nullif(trim(category), '') is not null
+  order by category;
+$$;
+revoke all on function public.get_store_product_categories() from public;
+grant execute on function public.get_store_product_categories() to anon, authenticated;
 do $$
 declare
   trigram_schema text;
@@ -583,4 +618,6 @@ on conflict (sku) do update set
   active = excluded.active,
   stock_quantity = excluded.stock_quantity,
   offer_price = excluded.offer_price;
+
+notify pgrst, 'reload schema';
 

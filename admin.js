@@ -19,6 +19,8 @@ let totalOrders = 0;
 let ordersPage = 0;
 const ordersPageSize = 20;
 let ordersRequest = 0;
+let productImageUrls = [];
+let selectedImageFiles = [];
 
 const orderStatusLabels = {
   pending: "Naya · confirmation pending",
@@ -37,6 +39,57 @@ function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#39;"
   })[character]);
+}
+
+function productImages(product) {
+  let images = product.image_urls;
+  if (typeof images === "string") {
+    try {
+      images = JSON.parse(images);
+    } catch {
+      images = [images];
+    }
+  }
+  if (!Array.isArray(images)) images = [];
+  const urls = images.filter(image => typeof image === "string" && image.trim());
+  if (product.image_url && !urls.includes(product.image_url)) urls.unshift(product.image_url);
+  return [...new Set(urls)].slice(0, 3);
+}
+
+function productImageCountLabel(product) {
+  const count = productImages(product).length;
+  return count ? ` · ${count} photo${count === 1 ? "" : "s"}` : "";
+}
+
+function renderImagePreviews() {
+  const preview = document.getElementById("imagePreview");
+  preview.querySelectorAll("img[data-object-url]").forEach(image => URL.revokeObjectURL(image.src));
+  const saved = productImageUrls.map((url, index) => `
+    <div class="image-preview-item">
+      <img src="${escapeHtml(url)}" alt="Product photo ${index + 1}">
+      <button type="button" data-image-source="saved" data-image-index="${index}" aria-label="Photo ${index + 1} hataein">×</button>
+    </div>
+  `);
+  const pending = selectedImageFiles.map((file, index) => {
+    const url = URL.createObjectURL(file);
+    return `
+      <div class="image-preview-item">
+        <img src="${url}" data-object-url alt="Nayi product photo ${index + 1}">
+        <button type="button" data-image-source="pending" data-image-index="${index}" aria-label="Nayi photo ${index + 1} hataein">×</button>
+      </div>
+    `;
+  });
+  preview.innerHTML = [...saved, ...pending].join("");
+}
+
+function updateOfferDiscountPreview() {
+  const price = Number(document.getElementById("price").value);
+  const offerText = document.getElementById("offerPrice").value.trim();
+  const offer = Number(offerText);
+  const preview = document.getElementById("offerDiscountPreview");
+  preview.textContent = offerText && Number.isFinite(price) && price > 0 && Number.isFinite(offer) && offer >= 0 && offer < price
+    ? `${Math.round((price - offer) / price * 1000) / 10}% chhoot customer ko dikhegi.`
+    : "Discount dikhane ke liye offer price, normal price se kam rakhein.";
 }
 
 function setMessage(message, isError = false) {
@@ -113,13 +166,29 @@ async function loadAdminOrders() {
   }
 }
 
+async function checkGalleryMigration() {
+  const warning = document.getElementById("galleryMigrationWarning");
+  const message = warning.querySelector(".migration-warning-message");
+  try {
+    await checkProductGallerySchema(adminToken);
+    warning.hidden = true;
+  } catch (error) {
+    const migrationMissing = /column products\.(image_urls|description) does not exist/i.test(error.message);
+    message.textContent = migrationMissing
+      ? "Product photos aur descriptions save karne se pehle neeche di migration SQL run karein."
+      : `Database setup check nahi ho saka: ${error.message}`;
+    warning.hidden = false;
+    console.error("Product gallery schema check failed:", error);
+  }
+}
+
 async function authenticate(email, password) {
   loginError.textContent = "";
   try {
     adminToken = await signInAdmin(email, password);
     sessionStorage.setItem("poojaStoreAccessToken", adminToken);
     showAdmin();
-    await Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders()]);
+    await Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders(), checkGalleryMigration()]);
   } catch (error) {
     loginError.textContent = error.message;
   }
@@ -127,7 +196,7 @@ async function authenticate(email, password) {
 
 if (adminToken) {
   showAdmin();
-  Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders()]);
+  Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders(), checkGalleryMigration()]);
 }
 
 loginForm.addEventListener("submit", event => {
@@ -148,9 +217,10 @@ function resetForm() {
   form.reset();
   document.getElementById("productId").value = "";
   document.getElementById("productSku").value = "";
-  document.getElementById("imageUrl").value = "";
-  document.getElementById("imagePreview").removeAttribute("src");
-  document.getElementById("imagePreview").classList.remove("visible");
+  productImageUrls = [];
+  selectedImageFiles = [];
+  document.getElementById("imagePreview").replaceChildren();
+  updateOfferDiscountPreview();
   document.getElementById("saveProduct").textContent = "Save product";
 }
 
@@ -163,19 +233,15 @@ function editProduct(id) {
   document.getElementById("category").value = product.category;
   document.getElementById("price").value = product.price;
   document.getElementById("unit").value = product.unit || "";
+  document.getElementById("description").value = product.description || "";
   document.getElementById("stockQuantity").value = product.stock_quantity ?? "";
   document.getElementById("offerPrice").value = product.offer_price ?? "";
+  updateOfferDiscountPreview();
   document.getElementById("active").checked = product.active;
   document.getElementById("emoji").value = product.emoji || "";
-  document.getElementById("imageUrl").value = product.image_url || "";
-  const preview = document.getElementById("imagePreview");
-  if (product.image_url) {
-    preview.src = product.image_url;
-    preview.classList.add("visible");
-  } else {
-    preview.removeAttribute("src");
-    preview.classList.remove("visible");
-  }
+  productImageUrls = productImages(product);
+  selectedImageFiles = [];
+  renderImagePreviews();
   document.getElementById("saveProduct").textContent = "Update product";
   form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -185,8 +251,8 @@ function render() {
   document.getElementById("productCount").textContent = totalProducts.toLocaleString("en-IN");
   list.innerHTML = products.map(product => `
     <article class="admin-product">
-      ${product.image_url
-        ? `<img class="admin-thumb" src="${escapeHtml(product.image_url)}" alt="${escapeHtml(product.name)}" loading="lazy">`
+      ${productImages(product).length
+        ? `<img class="admin-thumb" src="${escapeHtml(productImages(product)[0])}" alt="${escapeHtml(product.name)}" loading="lazy">`
         : `<div class="admin-thumb emoji">${escapeHtml(product.emoji || "📦")}</div>`}
       <div>
         <strong>${escapeHtml(product.name)}</strong>
@@ -196,10 +262,10 @@ function render() {
             : Number(product.stock_quantity) <= 0
               ? "Out of stock"
               : `${Number(product.stock_quantity)} in stock`
-        }${product.active ? "" : " · Hidden from shop"}</small>
+        }${productImageCountLabel(product)}${product.active ? "" : " · Hidden from shop"}</small>
       </div>
       <span class="admin-price">${product.offer_price !== null && product.offer_price !== undefined && Number(product.offer_price) < Number(product.price)
-        ? `<del>₹${Number(product.price).toLocaleString("en-IN")}</del> ₹${Number(product.offer_price).toLocaleString("en-IN")}`
+        ? `<del>₹${Number(product.price).toLocaleString("en-IN")}</del> ₹${Number(product.offer_price).toLocaleString("en-IN")}<small>${Math.round((Number(product.price) - Number(product.offer_price)) / Number(product.price) * 1000) / 10}% chhoot</small>`
         : `₹${Number(product.price).toLocaleString("en-IN")}`}</span>
       <div class="admin-actions">
         <button class="icon-button" type="button" data-action="edit" data-id="${escapeHtml(product.id)}" aria-label="Edit">Edit</button>
@@ -302,6 +368,8 @@ function recordsFromCsv(text) {
   const categoryColumn = column("category");
   const unitColumn = column("unit", "pack / quantity");
   const imageColumn = column("image url", "image");
+  const imagesColumn = column("image urls", "images");
+  const descriptionColumn = column("description", "product details");
   const availableColumn = column("available", "active");
   const stockColumn = column("stock", "stock quantity", "quantity");
   const offerColumn = column("offer price", "sale price");
@@ -326,13 +394,22 @@ function recordsFromCsv(text) {
     if (offer !== null && (!Number.isFinite(offer) || offer < 0 || offer >= price)) {
       throw new Error(`CSV row ${index + 2}: offer price normal price se kam hona chahiye.`);
     }
+    const multipleImageText = imagesColumn === undefined ? "" : (row[imagesColumn] || "").trim();
+    const singleImageText = imageColumn === undefined ? "" : (row[imageColumn] || "").trim();
+    const imageUrls = (multipleImageText || singleImageText)
+      .split("|").map(url => url.trim()).filter(Boolean);
+    if (imageUrls.length > 3) {
+      throw new Error(`CSV row ${index + 2}: ek product ke liye adhiktam 3 photo URLs dein.`);
+    }
     return {
       sku: suppliedSku || `SKU-${crypto.randomUUID()}`,
       name,
       category: categoryColumn === undefined ? "Grocery" : (row[categoryColumn] || "Grocery").trim(),
       price,
       unit: unitColumn === undefined ? "" : (row[unitColumn] || "").trim(),
-      image_url: imageColumn === undefined ? null : (row[imageColumn] || "").trim() || null,
+      image_url: imageUrls[0] || null,
+      image_urls: imageUrls,
+      description: descriptionColumn === undefined ? "" : (row[descriptionColumn] || "").trim(),
       active: availability,
       stock_quantity: stock,
       offer_price: offer
@@ -341,30 +418,45 @@ function recordsFromCsv(text) {
 }
 
 document.getElementById("imageFile").addEventListener("change", event => {
-  const file = event.target.files[0];
-  if (!file) return;
-  if (file.size > 10 * 1024 * 1024) {
-    setMessage("Photo 10 MB se chhoti honi chahiye.", true);
+  const files = Array.from(event.target.files);
+  if (!files.length) return;
+  const validTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  if (productImageUrls.length + files.length > 3 ||
+      files.some(file => file.size > 10 * 1024 * 1024 || !validTypes.includes(file.type))) {
+    setMessage("Ek product ke liye adhiktam 3 JPEG, PNG, WebP ya GIF photos dein; har photo 10 MB tak ho.", true);
     event.target.value = "";
     return;
   }
-  const preview = document.getElementById("imagePreview");
-  preview.src = URL.createObjectURL(file);
-  preview.classList.add("visible");
+  selectedImageFiles = files;
+  renderImagePreviews();
+  setMessage("");
 });
+
+document.getElementById("imagePreview").addEventListener("click", event => {
+  const button = event.target.closest("button[data-image-source]");
+  if (!button) return;
+  const index = Number(button.dataset.imageIndex);
+  if (button.dataset.imageSource === "saved") productImageUrls.splice(index, 1);
+  if (button.dataset.imageSource === "pending") selectedImageFiles.splice(index, 1);
+  renderImagePreviews();
+});
+
+document.getElementById("price").addEventListener("input", updateOfferDiscountPreview);
+document.getElementById("offerPrice").addEventListener("input", updateOfferDiscountPreview);
+updateOfferDiscountPreview();
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
   const saveButton = document.getElementById("saveProduct");
-  const imageFile = document.getElementById("imageFile").files[0];
   const productId = document.getElementById("productId").value;
   const sku = document.getElementById("productSku").value || `SKU-${crypto.randomUUID()}`;
   const product = {
     sku,
     name: document.getElementById("name").value.trim(),
-    category: document.getElementById("category").value,
+    category: document.getElementById("category").value.trim(),
     price: Number(document.getElementById("price").value),
     unit: document.getElementById("unit").value.trim(),
+    description: document.getElementById("description").value.trim(),
     stock_quantity: document.getElementById("stockQuantity").value === ""
       ? null
       : Number(document.getElementById("stockQuantity").value),
@@ -373,7 +465,8 @@ form.addEventListener("submit", async event => {
       : Number(document.getElementById("offerPrice").value),
     active: document.getElementById("active").checked,
     emoji: document.getElementById("emoji").value.trim() || "📦",
-    image_url: document.getElementById("imageUrl").value || null
+    image_url: productImageUrls[0] || null,
+    image_urls: [...productImageUrls]
   };
   if (productId) product.id = Number(productId);
   if (product.stock_quantity !== null && (!Number.isInteger(product.stock_quantity) || product.stock_quantity < 0)) {
@@ -388,8 +481,10 @@ form.addEventListener("submit", async event => {
 
   saveButton.disabled = true;
   try {
-    setMessage(imageFile ? "Photo upload aur product save ho raha hai..." : "Product save ho raha hai...");
-    if (imageFile) product.image_url = await uploadProductImage(imageFile, sku, adminToken);
+    setMessage(selectedImageFiles.length ? "Photos upload aur product save ho rahe hain..." : "Product save ho raha hai...");
+    const uploadedImages = await Promise.all(selectedImageFiles.map(file => uploadProductImage(file, sku, adminToken)));
+    product.image_urls = [...productImageUrls, ...uploadedImages];
+    product.image_url = product.image_urls[0] || null;
     const savedProduct = await saveProduct(product, adminToken);
     if (!savedProduct) throw new Error("Product save response nahi mila.");
     resetForm();
@@ -562,7 +657,9 @@ document.getElementById("csvFile").addEventListener("change", async event => {
   try {
     const records = recordsFromCsv(await file.text());
     setMessage(`${records.length.toLocaleString("en-IN")} products import ho rahe hain...`);
-    await importProducts(records, adminToken);
+    await importProducts(records, adminToken, (imported, total) => {
+      setMessage(`${imported.toLocaleString("en-IN")} / ${total.toLocaleString("en-IN")} products import ho rahe hain...`);
+    });
     currentPage = 0;
     if (await loadAdminProducts()) {
       setMessage(`${records.length.toLocaleString("en-IN")} products import ho gaye.`);
