@@ -216,7 +216,7 @@ begin
   from jsonb_to_recordset(p_items) as requested(id bigint, quantity integer)
   join public.products as product on product.id = requested.id
   order by product.id
-  for share of product;
+  for update of product;
 
   if exists (
     select 1
@@ -620,4 +620,7 @@ on conflict (sku) do update set
   offer_price = excluded.offer_price;
 
 notify pgrst, 'reload schema';
+
+-- After this base setup, also run supabase-commerce-migration.sql for phone,
+-- pincode, payment, coupon, report, and delivery-zone features.
 

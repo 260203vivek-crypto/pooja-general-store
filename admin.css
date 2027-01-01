@@ -131,6 +131,44 @@ body { background:#f3f7fc; }
 .admin-order-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:12px; }
 .admin-order-actions button { padding:9px 13px; font-size:12px; }
 .orders-manager > .product-pagination { padding:0 20px; }
+.store-dashboard, .coupon-manager {
+  margin-top:24px; border:1px solid var(--line); border-radius:16px; background:white; overflow:hidden;
+}
+.report-controls { display:flex; flex-wrap:wrap; align-items:end; gap:8px; }
+.report-controls label { display:flex; flex-direction:column; gap:4px; color:#77796f; font-size:11px; font-weight:700; }
+.report-controls input { min-width:130px; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; color:var(--ink); }
+.report-controls .secondary-button { padding:9px 12px; font-size:12px; }
+.dashboard-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; padding:18px 20px 8px; }
+.dashboard-metrics article { min-width:0; padding:16px; border-radius:12px; background:#f5f8fd; }
+.dashboard-metrics span, .dashboard-metrics strong { display:block; }
+.dashboard-metrics span { color:#77796f; font-size:12px; }
+.dashboard-metrics strong { margin-top:8px; color:var(--green); font-size:24px; overflow-wrap:anywhere; }
+.low-stock-products { margin:8px 20px; color:#77796f; font-size:12px; line-height:1.6; }
+.coupon-layout { display:grid; grid-template-columns:minmax(280px,380px) 1fr; gap:20px; padding:18px 20px 22px; }
+.coupon-form { display:flex; flex-direction:column; gap:12px; }
+.coupon-form label { display:flex; flex-direction:column; gap:7px; font-size:12px; font-weight:700; }
+.coupon-form input, .coupon-form select {
+  width:100%; min-width:0; border:1px solid var(--line); border-radius:9px;
+  padding:10px 11px; background:white; font:inherit;
+}
+.coupon-form .checkbox-field { flex-direction:row; align-items:center; }
+.coupon-form .checkbox-field input { width:auto; }
+.coupon-form .admin-message { margin:0; }
+.coupons-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:10px; }
+.admin-coupon { min-width:0; display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px; border:1px solid var(--line); border-radius:10px; }
+.admin-coupon strong, .admin-coupon small { display:block; overflow-wrap:anywhere; }
+.admin-coupon small { margin-top:4px; color:#77796f; font-size:11px; }
+.admin-coupon .admin-actions { flex:0 0 auto; }
+.coupon-manager > .manager-title > span { color:#77796f; font-size:12px; }
+.order-discount { color:#188b49; font-size:12px; font-weight:700; }
+.zone-fees-field { grid-column:span 2; }
+.settings-form textarea {
+  width:100%; min-width:0; border:1px solid var(--line); border-radius:9px;
+  padding:11px 12px; font:inherit; resize:vertical;
+}
+.upi-qr-preview { width:120px; height:120px; padding:4px; border:1px solid var(--line); border-radius:10px; object-fit:contain; }
+.upi-qr-preview[hidden] { display:none; }
+.settings-form small { color:#77796f; font-size:11px; font-weight:400; line-height:1.4; }
 
 @media(max-width:800px) {
   .admin-page { padding:32px 16px 60px; }
@@ -140,7 +178,11 @@ body { background:#f3f7fc; }
   .admin-layout { grid-template-columns:1fr; }
   .settings-form { grid-template-columns:1fr; }
   .admin-orders { grid-template-columns:1fr; padding:12px; }
+  .dashboard-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; }
+  .coupon-layout { grid-template-columns:1fr; padding:12px; }
+  .coupons-list { grid-template-columns:1fr; }
   .admin-product { grid-template-columns:52px 1fr auto; }
   .admin-actions { grid-column:3; }
   .admin-thumb { width:52px; height:52px; }
+  .zone-fees-field { grid-column:auto; }
 }

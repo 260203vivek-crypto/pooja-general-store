@@ -21,6 +21,19 @@ const ordersPageSize = 20;
 let ordersRequest = 0;
 let productImageUrls = [];
 let selectedImageFiles = [];
+let coupons = [];
+let reportRequest = 0;
+let storeUpiQrUrl = "";
+
+function createSku() {
+  if (globalThis.crypto?.randomUUID) return `SKU-${globalThis.crypto.randomUUID()}`;
+  return `SKU-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function createUploadId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 const orderStatusLabels = {
   pending: "Naya · confirmation pending",
@@ -29,6 +42,10 @@ const orderStatusLabels = {
   ready: "Taiyar",
   delivered: "Delivered",
   cancelled: "Cancelled"
+};
+const paymentMethodLabels = {
+  cash_on_delivery: "Cash on delivery",
+  upi: "UPI"
 };
 
 function escapeHtml(value) {
@@ -102,6 +119,16 @@ function showAdmin() {
   adminApp.hidden = false;
 }
 
+function handleAdminAuthError(error) {
+  if (error?.status !== 401) return false;
+  sessionStorage.removeItem("poojaStoreAccessToken");
+  adminToken = "";
+  adminApp.hidden = true;
+  loginScreen.style.display = "";
+  loginError.textContent = "Session expire ho gaya. Dobara login karein.";
+  return true;
+}
+
 async function loadAdminProducts() {
   const requestId = ++productRequest;
   setMessage("Products load ho rahe hain...");
@@ -124,6 +151,7 @@ async function loadAdminProducts() {
     return true;
   } catch (error) {
     if (requestId !== productRequest) return false;
+    if (handleAdminAuthError(error)) return false;
     setMessage(`Products load nahi hue: ${error.message}`, true);
     return false;
   }
@@ -134,11 +162,95 @@ async function loadAdminSettings() {
   try {
     const settings = await fetchStoreSettings({ token: adminToken });
     document.getElementById("openingHours").value = settings.opening_hours || "";
+    document.getElementById("storeAddressInput").value = settings.store_address || "Gurh, Main Market, Gandhi Chowk";
+    document.getElementById("storePhone").value = settings.store_phone || "919893822480";
+    document.getElementById("upiId").value = settings.upi_id || "";
+    storeUpiQrUrl = settings.upi_qr_url || "";
+    const qrPreview = document.getElementById("upiQrPreview");
+    if (qrPreview.dataset.objectUrl) URL.revokeObjectURL(qrPreview.dataset.objectUrl);
+    delete qrPreview.dataset.objectUrl;
+    qrPreview.src = storeUpiQrUrl;
+    qrPreview.hidden = !storeUpiQrUrl;
     document.getElementById("deliveryAreaInput").value = settings.delivery_area || "";
     document.getElementById("deliveryFee").value = settings.delivery_fee || "";
+    document.getElementById("deliveryMinimum").value = settings.delivery_minimum || "";
+    document.getElementById("lowStockThreshold").value = settings.low_stock_threshold || "5";
+    document.getElementById("returnPolicyInput").value = settings.return_policy || "";
+    const zones = settings.delivery_zone_fees ? JSON.parse(settings.delivery_zone_fees) : {};
+    document.getElementById("deliveryZoneFees").value = Object.entries(zones)
+      .map(([pincode, fee]) => `${pincode}:${fee}`).join("\n");
   } catch (error) {
+    if (handleAdminAuthError(error)) return;
     message.textContent = `Details load nahi hue: ${error.message}`;
     message.classList.add("error");
+  }
+}
+
+async function loadAdminDashboard() {
+  const requestId = ++reportRequest;
+  const message = document.getElementById("dashboardMessage");
+  const fromDate = document.getElementById("reportFrom").value;
+  const toDate = document.getElementById("reportTo").value;
+  if (!fromDate || !toDate || fromDate > toDate) {
+    message.textContent = "Report ke liye sahi start aur end date chunein.";
+    message.classList.add("error");
+    return false;
+  }
+  message.textContent = "Report load ho rahi hai...";
+  message.classList.remove("error");
+  try {
+    const report = await fetchStoreAdminDashboard(fromDate, toDate, adminToken);
+    if (requestId !== reportRequest) return false;
+    document.getElementById("salesTotal").textContent =
+      `₹${Number(report.delivered_sales || 0).toLocaleString("en-IN")}`;
+    document.getElementById("ordersTotal").textContent =
+      Number(report.order_count || 0).toLocaleString("en-IN");
+    document.getElementById("pendingOrderTotal").textContent =
+      Number(report.pending_orders || 0).toLocaleString("en-IN");
+    document.getElementById("lowStockTotal").textContent =
+      Number(report.low_stock_count || 0).toLocaleString("en-IN");
+    document.getElementById("lowStockProducts").textContent =
+      (report.low_stock_products || []).map(item => `${item.name} (${item.stock_quantity})`).join(" · ") ||
+      "Low-stock products nahi hain.";
+    message.textContent = `${fromDate} se ${toDate} tak ka report. Sales mein sirf delivered orders shamil hain.`;
+    return true;
+  } catch (error) {
+    if (handleAdminAuthError(error)) return false;
+    message.textContent = `Report load nahi hui: ${error.message}`;
+    message.classList.add("error");
+    return false;
+  }
+}
+
+function renderAdminCoupons() {
+  const list = document.getElementById("couponsList");
+  list.innerHTML = coupons.map(coupon => `
+    <article class="admin-coupon" data-coupon-id="${escapeHtml(coupon.id)}">
+      <div>
+        <strong>${escapeHtml(coupon.code)}</strong>
+        <small>${Number(coupon.discount_value)}${coupon.discount_type === "percent" ? "%" : "₹"} chhoot · ${Number(coupon.usage_count)} uses${coupon.usage_limit ? ` / ${Number(coupon.usage_limit)}` : ""}</small>
+        <small>${coupon.active ? "Active" : "Paused"} · Minimum cart ₹${Number(coupon.minimum_subtotal).toLocaleString("en-IN")}</small>
+      </div>
+      <div class="admin-actions">
+        <button class="icon-button" type="button" data-coupon-action="edit" aria-label="Coupon edit karein">Edit</button>
+        <button class="icon-button delete" type="button" data-coupon-action="delete" aria-label="Coupon delete karein">×</button>
+      </div>
+    </article>
+  `).join("") || `<p class="admin-list-note">Abhi koi coupon nahi hai.</p>`;
+}
+
+async function loadAdminCoupons() {
+  const message = document.getElementById("couponsMessage");
+  try {
+    coupons = await fetchStoreCoupons(adminToken);
+    renderAdminCoupons();
+    message.textContent = `${coupons.length} coupons`;
+    return true;
+  } catch (error) {
+    if (handleAdminAuthError(error)) return false;
+    message.textContent = `Coupons load nahi hue: ${error.message}`;
+    message.classList.add("error");
+    return false;
   }
 }
 
@@ -160,6 +272,7 @@ async function loadAdminOrders() {
     return true;
   } catch (error) {
     if (requestId !== ordersRequest) return false;
+    if (handleAdminAuthError(error)) return false;
     ordersMessage.textContent = `Orders load nahi hue: ${error.message}`;
     ordersMessage.classList.add("error");
     return false;
@@ -171,12 +284,17 @@ async function checkGalleryMigration() {
   const message = warning.querySelector(".migration-warning-message");
   try {
     await checkProductGallerySchema(adminToken);
+    await checkStoreCommerceSchema(adminToken);
     warning.hidden = true;
   } catch (error) {
-    const migrationMissing = /column products\.(image_urls|description) does not exist/i.test(error.message);
-    message.textContent = migrationMissing
-      ? "Product photos aur descriptions save karne se pehle neeche di migration SQL run karein."
-      : `Database setup check nahi ho saka: ${error.message}`;
+    if (handleAdminAuthError(error)) return;
+    const galleryMissing = /column products\.(image_urls|description) does not exist/i.test(error.message);
+    const commerceMissing = /column store_orders\.(customer_phone|customer_pincode|payment_method|payment_status|coupon_code|discount) does not exist|store_coupons.*(does not exist|not found|schema cache)/i.test(error.message);
+    message.textContent = galleryMissing
+      ? "Product photos migration SQL run karein. Naye checkout/report features ke liye commerce migration bhi run karein."
+      : commerceMissing
+        ? "Naye checkout, coupon aur reports features ke liye commerce migration SQL run karein."
+        : `Database setup check nahi ho saka: ${error.message}`;
     warning.hidden = false;
     console.error("Product gallery schema check failed:", error);
   }
@@ -188,15 +306,25 @@ async function authenticate(email, password) {
     adminToken = await signInAdmin(email, password);
     sessionStorage.setItem("poojaStoreAccessToken", adminToken);
     showAdmin();
-    await Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders(), checkGalleryMigration()]);
+    await Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders(), loadAdminCoupons(), loadAdminDashboard(), checkGalleryMigration()]);
   } catch (error) {
+    if (handleAdminAuthError(error)) return;
     loginError.textContent = error.message;
   }
 }
 
+function localDateValue(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+const reportEndDate = new Date();
+const reportStartDate = new Date();
+reportStartDate.setDate(reportStartDate.getDate() - 29);
+document.getElementById("reportFrom").value = localDateValue(reportStartDate);
+document.getElementById("reportTo").value = localDateValue(reportEndDate);
+
 if (adminToken) {
   showAdmin();
-  Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders(), checkGalleryMigration()]);
+  Promise.all([loadAdminProducts(), loadAdminSettings(), loadAdminOrders(), loadAdminCoupons(), loadAdminDashboard(), checkGalleryMigration()]);
 }
 
 loginForm.addEventListener("submit", event => {
@@ -217,6 +345,7 @@ function resetForm() {
   form.reset();
   document.getElementById("productId").value = "";
   document.getElementById("productSku").value = "";
+  document.getElementById("imagePreview").querySelectorAll("img[data-object-url]").forEach(image => URL.revokeObjectURL(image.src));
   productImageUrls = [];
   selectedImageFiles = [];
   document.getElementById("imagePreview").replaceChildren();
@@ -305,13 +434,18 @@ function renderAdminOrders() {
           <time datetime="${escapeHtml(order.created_at)}">${escapeHtml(date)}</time>
         </div>
         <small>Reference: ${escapeHtml(order.tracking_code)}</small>
-        <p><strong>${escapeHtml(order.customer_name)}</strong><br>${escapeHtml(order.customer_address)}</p>
+        <p><strong>${escapeHtml(order.customer_name)}</strong><br>
+          ${order.customer_phone ? `<a href="tel:${escapeHtml(order.customer_phone)}">${escapeHtml(order.customer_phone)}</a><br>` : ""}
+          ${escapeHtml(order.customer_address)}${order.customer_pincode ? `<br>Pincode: ${escapeHtml(order.customer_pincode)}` : ""}</p>
         <ul>${items}</ul>
+        <small>Payment: ${escapeHtml(paymentMethodLabels[order.payment_method] || order.payment_method || "Cash on delivery")} · ${escapeHtml(order.payment_status || "pending")}${order.coupon_code ? ` · Coupon ${escapeHtml(order.coupon_code)}` : ""}</small>
         <div class="admin-order-total">Total: ₹${Number(order.total).toLocaleString("en-IN")}</div>
         <div class="admin-order-actions">
+          ${order.discount > 0 ? `<span class="order-discount">Coupon discount: −₹${Number(order.discount).toLocaleString("en-IN")}</span>` : ""}
           ${actions.map(([status, label]) =>
             `<button class="${status === "cancelled" ? "secondary-button" : "primary-button"}" type="button" data-order-status="${status}">${label}</button>`
           ).join("")}
+          ${order.payment_status !== "paid" ? `<button class="secondary-button" type="button" data-payment-status="paid">Payment verify / paid</button>` : ""}
         </div>
       </article>
     `;
@@ -402,7 +536,7 @@ function recordsFromCsv(text) {
       throw new Error(`CSV row ${index + 2}: ek product ke liye adhiktam 3 photo URLs dein.`);
     }
     return {
-      sku: suppliedSku || `SKU-${crypto.randomUUID()}`,
+      sku: suppliedSku || createSku(),
       name,
       category: categoryColumn === undefined ? "Grocery" : (row[categoryColumn] || "Grocery").trim(),
       price,
@@ -449,7 +583,7 @@ form.addEventListener("submit", async event => {
   event.preventDefault();
   const saveButton = document.getElementById("saveProduct");
   const productId = document.getElementById("productId").value;
-  const sku = document.getElementById("productSku").value || `SKU-${crypto.randomUUID()}`;
+  const sku = document.getElementById("productSku").value || createSku();
   const product = {
     sku,
     name: document.getElementById("name").value.trim(),
@@ -519,16 +653,22 @@ list.addEventListener("click", async event => {
 });
 
 ordersList.addEventListener("click", async event => {
-  const button = event.target.closest("button[data-order-status]");
+  const button = event.target.closest("button[data-order-status], button[data-payment-status]");
   if (!button) return;
   const card = button.closest("[data-order-id]");
   const order = orders.find(item => String(item.id) === card.dataset.orderId);
   if (!order) return;
+  if (button.dataset.paymentStatus === "paid" &&
+      !confirm(`Order ${order.tracking_code} ka payment receive aur verify ho gaya hai?`)) return;
   if (button.dataset.orderStatus === "cancelled" &&
       !confirm(`Order ${order.tracking_code} cancel karna hai?`)) return;
   card.querySelectorAll("button").forEach(item => { item.disabled = true; });
   try {
-    await updateStoreOrderStatus(order.id, button.dataset.orderStatus, adminToken);
+    if (button.dataset.paymentStatus) {
+      await updateStoreOrderPaymentStatus(order.id, button.dataset.paymentStatus, adminToken);
+    } else {
+      await updateStoreOrderStatus(order.id, button.dataset.orderStatus, adminToken);
+    }
     const stockChanged = button.dataset.orderStatus === "confirmed" ||
       (button.dataset.orderStatus === "cancelled" && ["confirmed", "preparing", "ready"].includes(order.status));
     const [ordersLoaded] = await Promise.all([
@@ -536,7 +676,9 @@ ordersList.addEventListener("click", async event => {
       stockChanged ? loadAdminProducts() : Promise.resolve(true)
     ]);
     if (ordersLoaded) {
-      ordersMessage.textContent = `Order ${orderStatusLabels[button.dataset.orderStatus].toLowerCase()}.`;
+      ordersMessage.textContent = button.dataset.paymentStatus
+        ? "Payment status paid mark hua."
+        : `Order ${orderStatusLabels[button.dataset.orderStatus].toLowerCase()}.`;
     }
   } catch (error) {
     ordersMessage.textContent = `Order update nahi hua: ${error.message}`;
@@ -624,7 +766,7 @@ document.getElementById("quickAddForm").addEventListener("submit", async event =
   message.textContent = "Naya saman save ho raha hai...";
   try {
     const savedProduct = await saveProduct({
-      sku: `SKU-${crypto.randomUUID()}`,
+      sku: createSku(),
       name,
       category: document.getElementById("quickCategory").value,
       price,
@@ -671,6 +813,195 @@ document.getElementById("csvFile").addEventListener("change", async event => {
   }
 });
 
+document.getElementById("refreshDashboard").addEventListener("click", loadAdminDashboard);
+
+function csvCell(value) {
+  let text = String(value ?? "");
+  if (/^[\t\r ]*[=+\-@]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+document.getElementById("exportOrders").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const message = document.getElementById("dashboardMessage");
+  const fromDate = document.getElementById("reportFrom").value;
+  const toDate = document.getElementById("reportTo").value;
+  if (!fromDate || !toDate || fromDate > toDate) {
+    message.textContent = "CSV ke liye sahi start aur end date chunein.";
+    message.classList.add("error");
+    return;
+  }
+  button.disabled = true;
+  message.textContent = "Orders CSV taiyar ho rahi hai...";
+  try {
+    const rows = await exportStoreOrders(
+      fromDate,
+      toDate,
+      adminToken
+    );
+    const header = ["Created at", "Order reference", "Status", "Name", "Phone", "Address", "Pincode",
+      "Payment method", "Payment status", "Coupon", "Discount", "Subtotal", "Delivery", "Total", "Items"];
+    const body = rows.map(order => [
+      order.created_at,
+      order.tracking_code,
+      order.status,
+      order.customer_name,
+      order.customer_phone,
+      order.customer_address,
+      order.customer_pincode,
+      paymentMethodLabels[order.payment_method] || order.payment_method,
+      order.payment_status,
+      order.coupon_code,
+      order.discount,
+      order.subtotal,
+      order.delivery_fee,
+      order.total,
+      (order.store_order_items || []).map(item => `${item.product_name} x${item.quantity}`).join("; ")
+    ]);
+    const csv = [header, ...body].map(row => row.map(csvCell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `pooja-store-orders-${fromDate}-${toDate}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    message.textContent = `${rows.length} orders ka CSV download ho gaya.`;
+  } catch (error) {
+    if (handleAdminAuthError(error)) return;
+    message.textContent = `Orders export nahi hua: ${error.message}`;
+    message.classList.add("error");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function resetCouponForm() {
+  document.getElementById("couponForm").reset();
+  document.getElementById("couponId").value = "";
+  document.getElementById("couponMinimum").value = "0";
+  document.getElementById("couponActive").checked = true;
+  document.getElementById("couponsMessage").textContent = "";
+}
+
+function dateTimeInputValue(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+}
+
+document.getElementById("couponForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const message = document.getElementById("couponsMessage");
+  const value = Number(document.getElementById("couponValue").value);
+  const type = document.getElementById("couponType").value;
+  const minimum = Number(document.getElementById("couponMinimum").value || 0);
+  const maximumText = document.getElementById("couponMaximum").value.trim();
+  const limitText = document.getElementById("couponLimit").value.trim();
+  const startsText = document.getElementById("couponStarts").value;
+  const expiresText = document.getElementById("couponExpires").value;
+  const starts = startsText ? new Date(startsText).toISOString() : null;
+  const expires = expiresText ? new Date(expiresText).toISOString() : null;
+  if (!Number.isFinite(value) || value <= 0 || (type === "percent" && value > 100) ||
+      !Number.isFinite(minimum) || minimum < 0) {
+    message.textContent = "Discount aur minimum cart amount sahi bharein.";
+    message.classList.add("error");
+    return;
+  }
+  if (maximumText && (!Number.isFinite(Number(maximumText)) || Number(maximumText) < 0)) {
+    message.textContent = "Maximum discount 0 ya usse zyada hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+  if (limitText && (!Number.isInteger(Number(limitText)) || Number(limitText) < 1)) {
+    message.textContent = "Use limit 1 ya usse zyada poora number hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+  if (starts && expires && starts >= expires) {
+    message.textContent = "Expiry time, start time ke baad hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+
+  const saveButton = document.getElementById("saveCoupon");
+  saveButton.disabled = true;
+  message.classList.remove("error");
+  message.textContent = "Coupon save ho raha hai...";
+  try {
+    const coupon = {
+      id: document.getElementById("couponId").value || undefined,
+      code: document.getElementById("couponCodeAdmin").value.trim().toUpperCase(),
+      discount_type: type,
+      discount_value: value,
+      minimum_subtotal: minimum,
+      max_discount: maximumText ? Number(maximumText) : null,
+      usage_limit: limitText ? Number(limitText) : null,
+      starts_at: starts,
+      expires_at: expires,
+      active: document.getElementById("couponActive").checked
+    };
+    const saved = await saveStoreCoupon(coupon, adminToken);
+    if (!saved) throw new Error("Coupon save response nahi mila.");
+    await loadAdminCoupons();
+    resetCouponForm();
+    message.textContent = `Coupon ${saved.code} save ho gaya.`;
+  } catch (error) {
+    if (handleAdminAuthError(error)) return;
+    message.textContent = `Coupon save nahi hua: ${error.message}`;
+    message.classList.add("error");
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+
+document.getElementById("resetCoupon").addEventListener("click", resetCouponForm);
+document.getElementById("couponsList").addEventListener("click", async event => {
+  const button = event.target.closest("button[data-coupon-action]");
+  if (!button) return;
+  const article = button.closest("[data-coupon-id]");
+  const coupon = coupons.find(item => String(item.id) === article.dataset.couponId);
+  if (!coupon) return;
+  const message = document.getElementById("couponsMessage");
+  if (button.dataset.couponAction === "edit") {
+    document.getElementById("couponId").value = coupon.id;
+    document.getElementById("couponCodeAdmin").value = coupon.code;
+    document.getElementById("couponType").value = coupon.discount_type;
+    document.getElementById("couponValue").value = coupon.discount_value;
+    document.getElementById("couponMinimum").value = coupon.minimum_subtotal;
+    document.getElementById("couponMaximum").value = coupon.max_discount ?? "";
+    document.getElementById("couponLimit").value = coupon.usage_limit ?? "";
+    document.getElementById("couponStarts").value = dateTimeInputValue(coupon.starts_at);
+    document.getElementById("couponExpires").value = dateTimeInputValue(coupon.expires_at);
+    document.getElementById("couponActive").checked = coupon.active;
+    document.getElementById("couponForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  if (!confirm(`${coupon.code} coupon delete karna hai?`)) return;
+  button.disabled = true;
+  try {
+    await deleteStoreCoupon(coupon.id, adminToken);
+    await loadAdminCoupons();
+    message.textContent = `${coupon.code} coupon delete ho gaya.`;
+  } catch (error) {
+    if (handleAdminAuthError(error)) return;
+    message.textContent = `Coupon delete nahi hua: ${error.message}`;
+    message.classList.add("error");
+  }
+});
+
+function parseDeliveryZoneFees(value) {
+  const fees = {};
+  for (const line of value.split(/\r?\n/).map(item => item.trim()).filter(Boolean)) {
+    const match = line.match(/^([1-9]\d{5})\s*:\s*(\d+(?:\.\d{1,2})?)$/);
+    if (!match || Object.prototype.hasOwnProperty.call(fees, match[1])) {
+      throw new Error(`Pincode charge line sahi nahi hai ya repeat hai: ${line}`);
+    }
+    fees[match[1]] = Number(match[2]);
+  }
+  return fees;
+}
+
 document.getElementById("storeSettingsForm").addEventListener("submit", async event => {
   event.preventDefault();
   const button = document.getElementById("saveSettings");
@@ -682,19 +1013,81 @@ document.getElementById("storeSettingsForm").addEventListener("submit", async ev
     message.classList.add("error");
     return;
   }
+  const minimumValue = document.getElementById("deliveryMinimum").value.trim();
+  const minimum = minimumValue === "" ? 0 : Number(minimumValue);
+  const thresholdValue = document.getElementById("lowStockThreshold").value.trim();
+  const threshold = thresholdValue === "" ? 5 : Number(thresholdValue);
+  const phone = document.getElementById("storePhone").value.trim().replace(/[^\d+]/g, "");
+  const upiId = document.getElementById("upiId").value.trim();
+  const qrFile = document.getElementById("upiQrFile").files[0];
+  let zones;
+  try {
+    zones = parseDeliveryZoneFees(document.getElementById("deliveryZoneFees").value);
+  } catch (error) {
+    message.textContent = error.message;
+    message.classList.add("error");
+    return;
+  }
+  if (!Number.isFinite(minimum) || minimum < 0) {
+    message.textContent = "Minimum order 0 ya usse zyada hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+  if (!Number.isInteger(threshold) || threshold < 0) {
+    message.textContent = "Low-stock threshold 0 ya usse zyada poora number hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+  if (phone && !/^\+?\d{10,15}$/.test(phone)) {
+    message.textContent = "Phone number 10 se 15 digits ka hona chahiye.";
+    message.classList.add("error");
+    return;
+  }
+  if (upiId && !/^[A-Za-z0-9._-]{2,}@[A-Za-z0-9.-]{2,}$/.test(upiId)) {
+    message.textContent = "UPI ID ka format sahi nahi hai (jaise name@bank).";
+    message.classList.add("error");
+    return;
+  }
+  if (qrFile && (qrFile.size > 5 * 1024 * 1024 ||
+      !["image/jpeg", "image/png", "image/webp"].includes(qrFile.type))) {
+    message.textContent = "UPI QR image JPEG, PNG, ya WebP mein aur 5 MB se chhoti honi chahiye.";
+    message.classList.add("error");
+    return;
+  }
   button.disabled = true;
   message.classList.remove("error");
   try {
+    if (qrFile) storeUpiQrUrl = await uploadStorePaymentQr(qrFile, adminToken);
     await saveStoreSettings({
       opening_hours: document.getElementById("openingHours").value.trim(),
+      store_address: document.getElementById("storeAddressInput").value.trim(),
+      store_phone: phone,
+      upi_id: upiId,
+      upi_qr_url: storeUpiQrUrl,
       delivery_area: document.getElementById("deliveryAreaInput").value.trim(),
-      delivery_fee: String(fee)
+      delivery_fee: String(fee),
+      delivery_minimum: String(minimum),
+      low_stock_threshold: String(threshold),
+      return_policy: document.getElementById("returnPolicyInput").value.trim(),
+      delivery_zone_fees: JSON.stringify(zones)
     }, adminToken);
+    document.getElementById("upiQrFile").value = "";
     message.textContent = "Dukaan aur delivery details save ho gayi.";
+    await Promise.all([loadAdminSettings(), loadAdminDashboard()]);
   } catch (error) {
     message.textContent = `Details save nahi hui: ${error.message}`;
     message.classList.add("error");
   } finally {
     button.disabled = false;
   }
+});
+
+document.getElementById("upiQrFile").addEventListener("change", event => {
+  const file = event.target.files[0];
+  const preview = document.getElementById("upiQrPreview");
+  if (!file) return;
+  if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+  preview.dataset.objectUrl = URL.createObjectURL(file);
+  preview.src = preview.dataset.objectUrl;
+  preview.hidden = false;
 });

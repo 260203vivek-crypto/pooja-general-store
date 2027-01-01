@@ -1,5 +1,5 @@
-const CACHE_NAME = "pooja-store-shell-v11";
-const FIRST_PROMPT_VERSION = 11;
+const CACHE_NAME = "pooja-store-shell-v13";
+const FIRST_PROMPT_VERSION = 12;
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,6 +12,7 @@ const APP_SHELL = [
   "./pwa.js",
   "./products-import-template.csv",
   "./supabase-product-gallery-migration.sql",
+  "./supabase-commerce-migration.sql",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -61,7 +62,11 @@ self.addEventListener("fetch", event => {
       url.pathname.includes("/storage/v1/")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(() => caches.match("./index.html")));
+    event.respondWith(fetch(request).catch(async () => {
+      const cachedPage = await caches.match(request);
+      if (cachedPage) return cachedPage;
+      return caches.match(url.pathname.endsWith("/admin.html") ? "./admin.html" : "./index.html");
+    }));
     return;
   }
 

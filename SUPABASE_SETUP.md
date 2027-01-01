@@ -7,11 +7,13 @@ secret key to this website.
 ## Database setup and updates
 
 1. Open the Supabase project and choose **SQL Editor → New query**.
-2. For an existing shop, copy `supabase-product-gallery-migration.sql` into
-   the query and choose **Run**. It adds multi-photo and description fields,
-   enables live category filters, and refreshes the API schema without adding
-   sample products. Use `supabase-setup.sql` only for a new database setup;
-   it also contains 100 demo catalog rows.
+2. For an existing shop, run `supabase-product-gallery-migration.sql` when
+   product gallery fields are missing, then run
+   `supabase-commerce-migration.sql` for phone/pincode checkout, payment
+   tracking, coupons, delivery rules, and sales/stock reports. For a new
+   database, run `supabase-setup.sql` and then
+   `supabase-commerce-migration.sql`; the setup script also contains 100 demo
+   catalog rows.
 3. In **Authentication → Users**, add the shop owner's email and a new password.
 4. In SQL Editor, run the following after replacing the email with that user's
    email address:
@@ -24,8 +26,9 @@ secret key to this website.
 
 Only users listed in `store_admins` can add, edit, or delete products and upload
 photos. Customers can read active products and public product photos.
-Order customer names and addresses are visible only to store admins; customers
-need the private order reference from their WhatsApp message to check status.
+Order customer names, phone numbers, and addresses are visible only to store
+admins; customers need the private order reference from their WhatsApp message
+to check status.
 
 ## Adding products
 
@@ -57,6 +60,20 @@ need the private order reference from their WhatsApp message to check status.
 - New orders appear on the admin page. Confirming an order deducts tracked
   stock; cancelling a confirmed order restores it. Move orders through
   confirmed, preparing, ready, and delivered in the admin page.
+- Configure the store phone, address, UPI ID/optional QR image, minimum order, low-stock
+  threshold, and return/exchange policy in admin settings. UPI is available
+  only after a valid UPI ID is saved. Payments are manually verified by the
+  admin; no payment gateway or automatic payment verification is configured.
+- Optional delivery zone charges use one `pincode:charge` per line, for
+  example `481001:20`. If any zones are listed, checkout is available only for
+  those pincodes; otherwise the general delivery charge applies.
+- Manage coupons in the admin coupon section. Coupons support percentage or
+  fixed discounts, minimum cart amounts, optional discount caps, usage limits,
+  start times, and expiry times. The database validates the coupon again when
+  an order is saved.
+- The admin report counts delivered orders as sales and shows products at or
+  below the configured stock threshold. The CSV export includes customer
+  contact/address details; keep downloaded files private.
 
 The public shop reads the same database, so active product changes are shared
 with customers within about 30 seconds. Customer pages fetch 24 products at a
@@ -66,7 +83,9 @@ progress; 100,000 rows will take many requests, and practical capacity and
 response times depend on the Supabase plan and the size of product photos/CSV
 data. Product category filters are populated from active products. For an
 existing shop, run `supabase-product-gallery-migration.sql` when the gallery
-schema is missing; avoid rerunning the full setup script on a live catalog.
+schema is missing and `supabase-commerce-migration.sql` for the new
+checkout/report features; avoid rerunning the full setup script on a live
+catalog.
 
 Installed apps check for new versions when opened or brought back into view.
 An update notice appears and reloads the app only after the customer taps it.

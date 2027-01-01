@@ -62,10 +62,31 @@
       <strong>Database update zaroori hai</strong>
       <span class="migration-warning-message"></span>
       <div>
-        <a href="./supabase-product-gallery-migration.sql" download>Migration SQL download karein</a>
+        <a href="./supabase-product-gallery-migration.sql" download>Photo migration SQL</a>
+        <a href="./supabase-commerce-migration.sql" download>Orders, payment aur reports migration SQL</a>
         <a href="https://supabase.com/dashboard/project/lkkrmrtsezlygngvcljy/sql/new" target="_blank" rel="noopener">Supabase SQL Editor kholein</a>
       </div>
     </aside>
+
+    <section class="store-dashboard" aria-labelledby="dashboardTitle">
+      <div class="manager-title">
+        <h2 id="dashboardTitle">Sales aur stock report</h2>
+        <div class="report-controls">
+          <label>From <input id="reportFrom" type="date"></label>
+          <label>To <input id="reportTo" type="date"></label>
+          <button class="secondary-button" id="refreshDashboard" type="button">Report dekhein</button>
+          <button class="secondary-button" id="exportOrders" type="button">Orders CSV download</button>
+        </div>
+      </div>
+      <div class="dashboard-metrics">
+        <article><span>Delivered sales</span><strong id="salesTotal">₹0</strong></article>
+        <article><span>Orders in period</span><strong id="ordersTotal">0</strong></article>
+        <article><span>Pending orders</span><strong id="pendingOrderTotal">0</strong></article>
+        <article><span>Low / out of stock</span><strong id="lowStockTotal">0</strong></article>
+      </div>
+      <p id="lowStockProducts" class="low-stock-products"></p>
+      <p id="dashboardMessage" class="admin-message" role="status" aria-live="polite"></p>
+    </section>
 
     <dialog class="quick-add-dialog" id="quickAddDialog" aria-labelledby="quickAddTitle">
       <form id="quickAddForm" class="quick-add-form">
@@ -177,7 +198,7 @@
           <button class="secondary-button" id="refreshOrders" type="button">Refresh</button>
         </div>
       </div>
-      <p class="orders-help">Order confirm karne par tracked stock ghatega. Confirmed order cancel karne par stock wapas judega.</p>
+      <p class="orders-help">Order confirm karne par tracked stock ghatega. Confirmed order cancel karne par stock wapas judega. Payment ko sirf receipt verify karne ke baad paid mark karein.</p>
       <p class="admin-message" id="ordersMessage" role="status"></p>
       <div id="adminOrders" class="admin-orders"></div>
       <nav id="ordersPagination" class="product-pagination" aria-label="Order pages" hidden>
@@ -185,6 +206,55 @@
         <span id="ordersPageStatus" aria-live="polite"></span>
         <button class="secondary-button" id="ordersNextPage" type="button">Agle</button>
       </nav>
+    </section>
+
+    <section class="coupon-manager" aria-labelledby="couponsTitle">
+      <div class="manager-title">
+        <h2 id="couponsTitle">Coupon codes</h2>
+        <span>Discounts checkout par verify honge</span>
+      </div>
+      <div class="coupon-layout">
+        <form id="couponForm" class="coupon-form">
+          <input id="couponId" type="hidden">
+          <label>Coupon code
+            <input id="couponCodeAdmin" required maxlength="40" pattern="[A-Za-z0-9_-]+" placeholder="WELCOME10">
+          </label>
+          <div class="form-row">
+            <label>Discount type
+              <select id="couponType"><option value="percent">Percent</option><option value="fixed">Fixed ₹</option></select>
+            </label>
+            <label>Discount value
+              <input id="couponValue" type="number" min="0.01" step="0.01" required>
+            </label>
+          </div>
+          <div class="form-row">
+            <label>Minimum cart (₹)
+              <input id="couponMinimum" type="number" min="0" step="0.01" value="0">
+            </label>
+            <label>Maximum discount (₹, optional)
+              <input id="couponMaximum" type="number" min="0" step="0.01">
+            </label>
+          </div>
+          <div class="form-row">
+            <label>Use limit (optional)
+              <input id="couponLimit" type="number" min="1" step="1">
+            </label>
+            <label>Start time (optional)
+              <input id="couponStarts" type="datetime-local">
+            </label>
+          </div>
+          <label>Expiry time (optional)
+            <input id="couponExpires" type="datetime-local">
+          </label>
+          <label class="checkbox-field"><input id="couponActive" type="checkbox" checked> Coupon active</label>
+          <div class="form-actions">
+            <button class="primary-button" id="saveCoupon" type="submit">Coupon save karein</button>
+            <button class="secondary-button" id="resetCoupon" type="button">Naya coupon</button>
+          </div>
+          <p id="couponsMessage" class="admin-message" role="status" aria-live="polite"></p>
+        </form>
+        <div id="couponsList" class="coupons-list"></div>
+      </div>
     </section>
 
     <section class="store-settings">
@@ -196,11 +266,38 @@
         <label>Dukaan ke timings
           <input id="openingHours" placeholder="Jaise: Roz 9 AM se 9 PM">
         </label>
+        <label>Dukaan ka poora pata
+          <input id="storeAddressInput" maxlength="300" placeholder="Dukaan ka poora pata">
+        </label>
+        <label>Phone / WhatsApp number
+          <input id="storePhone" type="tel" maxlength="20" placeholder="91XXXXXXXXXX">
+        </label>
+        <label>UPI ID (khali = COD hi)
+          <input id="upiId" maxlength="120" placeholder="name@bank">
+        </label>
+        <label>UPI QR image (optional)
+          <input id="upiQrFile" type="file" accept="image/jpeg,image/png,image/webp">
+          <small>QR ki photo upload karein; UPI ID aur amount checkout mein verify karein.</small>
+          <img id="upiQrPreview" class="upi-qr-preview" alt="Saved UPI QR preview" hidden>
+        </label>
         <label>Delivery area
           <input id="deliveryAreaInput" placeholder="Jaise: Gurh aur aas-paas ke area">
         </label>
         <label>Delivery charge (₹)
           <input id="deliveryFee" type="number" min="0" inputmode="numeric" placeholder="0">
+        </label>
+        <label>Minimum order (₹)
+          <input id="deliveryMinimum" type="number" min="0" inputmode="decimal" placeholder="0">
+        </label>
+        <label>Low-stock alert threshold
+          <input id="lowStockThreshold" type="number" min="0" step="1" placeholder="5">
+        </label>
+        <label>Return / exchange policy
+          <textarea id="returnPolicyInput" rows="3" maxlength="1000" placeholder="Apni dukaan ki return/exchange policy likhein"></textarea>
+        </label>
+        <label class="zone-fees-field">Pincode ke hisab se delivery charges (optional)
+          <textarea id="deliveryZoneFees" rows="4" placeholder="481001:20&#10;481002:30"></textarea>
+          <small>Har line mein 6-digit pincode:charge likhein. Zones set karne par sirf listed pincodes par delivery hogi.</small>
         </label>
         <button class="primary-button" type="submit" id="saveSettings">Details save karein</button>
       </form>
